@@ -1,0 +1,1309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GHS PARMOLI Swabi - Grade VIII Science Test (Solved)</title>
+    <!-- Load Google Fonts for realistic handwriting and clean exam typography -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;600;700&family=Kalam:wght@300;400;700&family=Merriweather:wght@400;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PDF.js for rendering any uploaded PDF test sheet -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <style>
+        /* Custom styling to mimic realistic printed exam sheets and blue ballpoint pen handwriting */
+        :root {
+            --ink-blue: #1a3a8a;
+            --ink-blue-light: rgba(26, 58, 138, 0.85);
+            --paper-bg: #fdfdfd;
+        }
+
+        body {
+            background-color: #e2e8f0;
+            font-family: 'Roboto', sans-serif;
+            color: #111827;
+            margin: 0;
+            padding: 1rem;
+        }
+
+        /* Realistic A4-like Exam Sheet Container */
+        .exam-page {
+            background-color: var(--paper-bg);
+            max-width: 900px;
+            margin: 0 auto 2rem auto;
+            padding: 2rem 2.5rem;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08);
+            border: 1px solid #cbd5e1;
+            position: relative;
+            overflow: hidden;
+            border-radius: 4px;
+        }
+
+        /* Subtle paper grain texture */
+        .exam-page::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image: radial-gradient(#00000008 1px, transparent 0);
+            background-size: 16px 16px;
+            pointer-events: none;
+        }
+
+        /* Subtle school watermark */
+        .watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) rotate(-30deg);
+            font-size: 5rem;
+            font-weight: 800;
+            color: rgba(15, 23, 42, 0.04);
+            white-space: nowrap;
+            pointer-events: none;
+            user-select: none;
+            z-index: 0;
+            letter-spacing: 0.2rem;
+        }
+
+        /* Student Handwriting Font Styles */
+        .handwriting {
+            font-family: 'Kalam', cursive;
+            color: var(--ink-blue);
+            font-weight: 400;
+            letter-spacing: 0.2px;
+            text-shadow: 0.2px 0.2px 0.5px rgba(26, 58, 138, 0.3);
+        }
+
+        .handwriting-alt {
+            font-family: 'Caveat', cursive;
+            color: var(--ink-blue);
+            font-weight: 600;
+            font-size: 1.35rem;
+        }
+
+        /* Custom Bubble Styling */
+        .bubble {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 15px;
+            height: 15px;
+            border: 1.5px solid #1f2937;
+            border-radius: 50%;
+            margin-right: 6px;
+            position: relative;
+            flex-shrink: 0;
+            background: white;
+        }
+
+        /* Hand-shaded blue ink fill inside selected MCQ bubbles */
+        .bubble.shaded::after {
+            content: "";
+            position: absolute;
+            width: 13px;
+            height: 13px;
+            background: radial-gradient(circle at 40% 40%, #254eb8 20%, #16327a 85%, #0f2357 100%);
+            border-radius: 48% 52% 45% 55% / 52% 46% 54% 48%;
+            transform: rotate(15deg) scale(1.05);
+            box-shadow: 0 0 1px 1px rgba(26, 58, 138, 0.6);
+        }
+
+        /* Small pen scribble imperfection for realism */
+        .bubble.shaded::before {
+            content: "";
+            position: absolute;
+            width: 15px;
+            height: 2px;
+            background: rgba(26, 58, 138, 0.55);
+            transform: rotate(-22deg);
+            top: 6px;
+            left: -1px;
+            border-radius: 2px;
+        }
+
+        /* Ruled Lines for Subjective Questions */
+        .lined-answer-area {
+            background-image: repeating-linear-gradient(
+                transparent,
+                transparent 29px,
+                #94a3b8 30px
+            );
+            line-height: 30px;
+            padding-top: 2px;
+            position: relative;
+        }
+
+        /* Blank line inputs for header & fill in the blanks */
+        .blank-line {
+            display: inline-block;
+            border-bottom: 1.5px solid #1f2937;
+            min-width: 140px;
+            text-align: center;
+            padding: 0 8px;
+            line-height: 1.1;
+        }
+
+        /* Uploaded PDF Page Container */
+        .uploaded-sheet-page {
+            position: relative;
+            background: white;
+            max-width: 900px;
+            margin: 0 auto 2rem auto;
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12), 0 2px 6px rgba(0, 0, 0, 0.08);
+            border: 1px solid #cbd5e1;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .uploaded-sheet-page img.page-bg {
+            width: 100%;
+            height: auto;
+            display: block;
+            user-select: none;
+            pointer-events: none;
+        }
+
+        /* Handwritten ink overlay item on uploaded PDFs */
+        .ink-overlay-item {
+            position: absolute;
+            font-family: 'Kalam', cursive;
+            color: var(--ink-blue);
+            text-shadow: 0.2px 0.2px 0.5px rgba(26, 58, 138, 0.35);
+            line-height: 1.25;
+            cursor: move;
+            user-select: text;
+            z-index: 20;
+            padding: 1px 3px;
+            border-radius: 3px;
+            transition: background-color 0.15s ease;
+        }
+
+        .ink-overlay-item:hover {
+            background-color: rgba(59, 130, 246, 0.12);
+            outline: 1px dashed rgba(37, 99, 235, 0.5);
+        }
+
+        .ink-overlay-item:focus {
+            background-color: rgba(255, 255, 255, 0.92);
+            outline: 1.5px solid #2563eb;
+            cursor: text;
+        }
+
+        /* Hand-shaded ink blob for MCQ bubbles on uploaded PDFs */
+        .ink-bubble-fill {
+            position: absolute;
+            width: 14px;
+            height: 14px;
+            transform: translate(-50%, -50%) rotate(15deg);
+            background: radial-gradient(circle at 40% 40%, #254eb8 20%, #16327a 85%, #0f2357 100%);
+            border-radius: 48% 52% 45% 55% / 52% 46% 54% 48%;
+            box-shadow: 0 0 1px 1px rgba(26, 58, 138, 0.65);
+            cursor: pointer;
+            z-index: 20;
+        }
+
+        .ink-bubble-fill::before {
+            content: "";
+            position: absolute;
+            width: 16px;
+            height: 2px;
+            background: rgba(26, 58, 138, 0.55);
+            transform: rotate(-22deg);
+            top: 6px;
+            left: -1px;
+            border-radius: 2px;
+        }
+
+        /* Print optimization */
+        @page {
+            size: A4 portrait;
+            margin: 8mm 10mm;
+        }
+
+        @media print {
+            html, body {
+                background: white !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 100% !important;
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .uploaded-sheet-page {
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: 278mm !important;
+                max-height: 278mm !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            .uploaded-sheet-page:last-of-type {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+            .uploaded-sheet-page img.page-bg {
+                width: 100% !important;
+                height: 100% !important;
+                object-fit: contain !important;
+            }
+            .ink-overlay-item {
+                background: transparent !important;
+                outline: none !important;
+            }
+            .exam-page {
+                box-shadow: none !important;
+                border: none !important;
+                margin: 0 auto !important;
+                padding: 4mm 6mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                height: 278mm !important;
+                max-height: 278mm !important;
+                overflow: hidden !important;
+                box-sizing: border-box !important;
+                display: flex !important;
+                flex-direction: column !important;
+                justify-content: space-between !important;
+                page-break-after: always !important;
+                break-after: page !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            .exam-page:last-of-type {
+                page-break-after: auto !important;
+                break-after: auto !important;
+            }
+
+            /* Force 2-column MCQ layout on print regardless of viewport width */
+            #mcq-container {
+                display: grid !important;
+                grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+                column-gap: 1.25rem !important;
+                font-size: 11px !important;
+                line-height: 1.25 !important;
+            }
+            #mcq-container > div {
+                display: flex !important;
+                flex-direction: column !important;
+                gap: 5px !important;
+            }
+            #mcq-container > div > div {
+                margin-top: 0 !important;
+            }
+
+            /* Compact spacing for headers, sections, and lined areas so everything fits cleanly */
+            .exam-page header {
+                padding-bottom: 6px !important;
+                margin-bottom: 8px !important;
+            }
+            .exam-page header h1 {
+                font-size: 1.2rem !important;
+            }
+            .exam-page header > div:last-child {
+                display: grid !important;
+                grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+                margin-top: 6px !important;
+                font-size: 12px !important;
+            }
+            .exam-page section {
+                margin-bottom: 10px !important;
+            }
+            .exam-page .space-y-2 > * + * {
+                margin-top: 4px !important;
+            }
+            .exam-page .space-y-2\.5 > * + * {
+                margin-top: 5px !important;
+            }
+            .exam-page .space-y-4 > * + * {
+                margin-top: 8px !important;
+            }
+            .lined-answer-area {
+                background-image: repeating-linear-gradient(
+                    transparent,
+                    transparent 21px,
+                    #94a3b8 22px
+                ) !important;
+                line-height: 22px !important;
+                min-height: 44px !important;
+            }
+            .lined-answer-area.min-h-\[92px\] {
+                min-height: 66px !important;
+            }
+            .lined-answer-area .handwriting {
+                font-size: 13.5px !important;
+            }
+            .exam-page > div:last-child {
+                margin-top: 6px !important;
+                padding-top: 4px !important;
+            }
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 640px) {
+            .exam-page {
+                padding: 1.25rem 1rem;
+            }
+            .watermark {
+                font-size: 2.5rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Action Toolbar (Hidden on Print) -->
+    <div class="no-print max-w-4xl mx-auto mb-4 bg-slate-800 text-white p-3.5 rounded-lg shadow-lg flex flex-wrap items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+            <span class="inline-block w-3 h-3 rounded-full bg-blue-400 animate-pulse"></span>
+            <div>
+                <span class="text-sm font-semibold block">AI Handwritten Test Solver</span>
+                <span class="text-[11px] text-slate-300" id="statusSubtext">Upload any test PDF to solve it in student handwriting</span>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <!-- Hidden File Input -->
+            <input type="file" id="pdfUploadInput" accept="application/pdf,image/*" class="hidden" onchange="handleFileUpload(event)">
+            <button onclick="document.getElementById('pdfUploadInput').click()" class="px-3.5 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded transition cursor-pointer flex items-center gap-1.5 shadow">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                Upload Test PDF
+            </button>
+            <button onclick="toggleApiKeyModal()" id="apiKeyBtn" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 border border-slate-500 text-white text-xs font-semibold rounded transition cursor-pointer">
+                API Key
+            </button>
+            <button onclick="resetToSample()" id="sampleBtn" class="hidden px-3 py-1.5 bg-slate-600 hover:bg-slate-500 text-white text-xs font-semibold rounded transition cursor-pointer">
+                Sample Sheet
+            </button>
+            <button onclick="toggleInk()" id="toggleInkBtn" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold rounded transition cursor-pointer">
+                Hide Student Answers
+            </button>
+            <button onclick="window.print()" class="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded transition cursor-pointer">
+                Print / Save as PDF
+            </button>
+        </div>
+    </div>
+
+    <!-- Optional Gemini API Key Bar (Hidden by default) -->
+    <div id="apiKeyPanel" class="no-print hidden max-w-4xl mx-auto mb-4 bg-slate-100 border border-slate-300 text-slate-800 p-3.5 rounded-lg shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs">
+                <span class="font-bold block text-slate-900">Optional: Enter Google AI Studio API Key for Auto-Solving</span>
+                <span class="text-slate-600">If your preview environment blocks automatic keys (403 error), paste your key here, or upload a PDF and click anywhere on the sheet to add handwritten answers manually.</span>
+            </div>
+            <div class="flex items-center gap-2 flex-1 sm:flex-initial">
+                <input type="password" id="customApiKeyInput" placeholder="AIzaSy..." class="px-2.5 py-1.5 text-xs border border-slate-300 rounded bg-white w-48 sm:w-64 focus:outline-none focus:border-indigo-500">
+                <button onclick="saveCustomApiKey()" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded cursor-pointer">Save</button>
+                <button onclick="toggleApiKeyModal()" class="px-2.5 py-1.5 bg-slate-300 hover:bg-slate-400 text-slate-800 text-xs font-semibold rounded cursor-pointer">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manual Annotate Toolbar (Shown when an uploaded sheet is active) -->
+    <div id="manualToolsBar" class="no-print hidden max-w-4xl mx-auto mb-4 bg-indigo-50 border border-indigo-200 text-indigo-950 p-2.5 px-3.5 rounded-lg flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2">
+            <span class="font-bold">Click-to-Write Mode:</span>
+            <span class="text-indigo-800">Click anywhere on any page below to place blue handwriting or shade a bubble. Double-click an item to delete it.</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+            <button onclick="setPlacementMode('text')" id="modeTextBtn" class="px-2.5 py-1 bg-indigo-600 text-white font-semibold rounded cursor-pointer">+ Add Handwritten Text</button>
+            <button onclick="setPlacementMode('bubble')" id="modeBubbleBtn" class="px-2.5 py-1 bg-white text-indigo-800 border border-indigo-300 font-semibold rounded cursor-pointer">+ Shade MCQ Bubble</button>
+        </div>
+    </div>
+
+    <!-- Loading / Progress Banner (Hidden by default) -->
+    <div id="processingBanner" class="no-print hidden max-w-4xl mx-auto mb-4 bg-blue-50 border border-blue-200 text-blue-900 p-4 rounded-lg shadow-sm">
+        <div class="flex items-center gap-3">
+            <svg class="animate-spin h-5 w-5 text-blue-600 shrink-0" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+            </svg>
+            <div class="flex-1">
+                <p class="text-sm font-bold" id="processingTitle">Reading uploaded test paper...</p>
+                <p class="text-xs text-blue-700 mt-0.5" id="processingDetail">Rendering pages and analyzing questions with AI...</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Error / Info Message Box (Replaces alert) -->
+    <div id="messageBanner" class="no-print hidden max-w-4xl mx-auto mb-4 bg-red-50 border border-red-200 text-red-800 p-3.5 rounded-lg flex items-center justify-between text-xs font-medium">
+        <span id="messageText"></span>
+        <button onclick="this.parentElement.classList.add('hidden')" class="ml-4 font-bold underline cursor-pointer">Dismiss</button>
+    </div>
+
+    <!-- Dynamic Container for Uploaded PDF Pages -->
+    <div id="uploaded-sheets-container" class="hidden"></div>
+
+    <!-- Default Sample Sheet Wrapper -->
+    <div id="sample-sheet-wrapper">
+
+    <!-- ==================== PAGE 1 ==================== -->
+    <div class="exam-page">
+        <div class="watermark">GHS PARMOLI SWABI</div>
+
+        <!-- Header Block -->
+        <header class="border-b-2 border-gray-900 pb-3 mb-4 relative z-10">
+            <div class="text-center">
+                <h1 class="text-xl sm:text-2xl font-bold tracking-wide uppercase text-gray-900" style="font-family: 'Merriweather', serif;">
+                    GHS PARMOLI Swabi
+                </h1>
+                <p class="text-sm sm:text-base font-bold text-gray-800 mt-0.5">
+                    Grade VIII &nbsp;|&nbsp; General Science &nbsp;|&nbsp; Unit 1: Ecology &nbsp;|&nbsp; Test
+                </p>
+            </div>
+
+            <!-- Student Info Row -->
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4 text-sm font-semibold">
+                <div class="flex items-baseline">
+                    <span>Name:</span>
+                    <span class="blank-line flex-1 ml-2 handwriting text-lg student-ink" style="transform: rotate(-0.6deg);">
+                        Muhammad Talha
+                    </span>
+                </div>
+                <div class="flex items-baseline sm:justify-center">
+                    <span>Roll No:</span>
+                    <span class="blank-line w-24 ml-2 handwriting text-lg student-ink" style="transform: rotate(0.8deg);">
+                        14
+                    </span>
+                </div>
+                <div class="flex items-baseline sm:justify-end">
+                    <span>Marks:</span>
+                    <span class="blank-line w-24 ml-2 text-right font-bold">
+                        <span class="handwriting text-lg text-red-700 mr-1 student-ink"></span> / 50
+                    </span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Section Q.1 -->
+        <div class="relative z-10">
+            <div class="flex justify-between items-center mb-3 bg-gray-100 px-2.5 py-1 border-l-4 border-gray-800">
+                <h2 class="font-bold text-sm sm:text-base">Q.1 Choose the correct option.</h2>
+                <span class="font-bold text-sm">(25)</span>
+            </div>
+
+            <!-- Two-column layout matching the original test paper -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-x-6 gap-y-3.5 text-[13px] leading-snug" id="mcq-container">
+                <!-- MCQs will be rendered cleanly via JS to maintain exact layout & bubble precision -->
+            </div>
+        </div>
+
+        <div class="mt-6 pt-2 border-t border-gray-300 flex justify-between text-xs text-gray-500 relative z-10">
+            <span>GHS Parmoli Swabi - Science Department</span>
+            <span>Page 1 of 2</span>
+        </div>
+    </div>
+
+    <!-- ==================== PAGE 2 ==================== -->
+    <div class="exam-page">
+        <div class="watermark">GHS PARMOLI SWABI</div>
+
+        <!-- Page 2 Compact Header -->
+        <header class="border-b-2 border-gray-900 pb-2.5 mb-4 relative z-10">
+            <div class="flex flex-wrap justify-between items-center gap-2 text-xs sm:text-sm font-bold">
+                <span>GHS PARMOLI Swabi &nbsp;|&nbsp; Grade VIII &nbsp;|&nbsp; Unit 1: Ecology &nbsp;|&nbsp; Test</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2.5 text-sm font-semibold">
+                <div class="flex items-baseline">
+                    <span>Name:</span>
+                    <span class="blank-line flex-1 ml-2 handwriting text-lg student-ink" style="transform: rotate(-0.4deg);">
+                        Muhammad Talha
+                    </span>
+                </div>
+                <div class="flex items-baseline sm:justify-center">
+                    <span>Roll No:</span>
+                    <span class="blank-line w-24 ml-2 handwriting text-lg student-ink" style="transform: rotate(0.5deg);">
+                        14
+                    </span>
+                </div>
+                <div class="flex items-baseline sm:justify-end">
+                    <span>Marks:</span>
+                    <span class="blank-line w-24 ml-2 text-right font-bold">
+                        / 50
+                    </span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Section Q.2: True / False -->
+        <section class="mb-5 relative z-10">
+            <div class="flex justify-between items-center mb-2.5 bg-gray-100 px-2.5 py-1 border-l-4 border-gray-800">
+                <h2 class="font-bold text-sm sm:text-base">Q.2 Write T for true and F for false.</h2>
+                <span class="font-bold text-sm">(5)</span>
+            </div>
+
+            <div class="space-y-2 text-[13.5px]">
+                <div class="flex items-center gap-2">
+                    <span class="font-mono font-bold tracking-widest">( <span class="handwriting text-lg font-bold student-ink inline-block w-4 text-center" style="transform: rotate(-3deg);">T</span> )</span>
+                    <span>1. Plants and algae are producers in an ecosystem.</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="font-mono font-bold tracking-widest">( <span class="handwriting text-lg font-bold student-ink inline-block w-4 text-center" style="transform: rotate(2deg);">F</span> )</span>
+                    <span>2. A pyramid of energy is broad at the top and narrow at the base.</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="font-mono font-bold tracking-widest">( <span class="handwriting text-lg font-bold student-ink inline-block w-4 text-center" style="transform: rotate(-2deg);">F</span> )</span>
+                    <span>3. In mutualism, one partner is harmed.</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="font-mono font-bold tracking-widest">( <span class="handwriting text-lg font-bold student-ink inline-block w-4 text-center" style="transform: rotate(3deg);">T</span> )</span>
+                    <span>4. Respiration produces carbon dioxide.</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <span class="font-mono font-bold tracking-widest">( <span class="handwriting text-lg font-bold student-ink inline-block w-4 text-center" style="transform: rotate(-1deg);">T</span> )</span>
+                    <span>5. Aquatic life is about 90% of the total life on earth.</span>
+                </div>
+            </div>
+        </section>
+
+        <!-- Section Q.3: Supply the missing word -->
+        <section class="mb-5 relative z-10">
+            <div class="flex justify-between items-center mb-2 bg-gray-100 px-2.5 py-1 border-l-4 border-gray-800">
+                <h2 class="font-bold text-sm sm:text-base">Q.3 Supply the missing word from the box.</h2>
+                <span class="font-bold text-sm">(5)</span>
+            </div>
+
+            <!-- Word Bank Box -->
+            <div class="border border-gray-800 bg-gray-50 py-1.5 px-3 text-center font-semibold text-xs sm:text-sm tracking-wide mb-3 rounded-sm">
+                sink &nbsp;|&nbsp; mutualism &nbsp;|&nbsp; carnivorous &nbsp;|&nbsp; decomposers &nbsp;|&nbsp; afforestation
+            </div>
+
+            <div class="space-y-2.5 text-[13.5px]">
+                <div>
+                    1. <span class="blank-line w-36 handwriting text-base student-ink" style="transform: rotate(-0.5deg);">Decomposers</span> break down dead organisms and waste products.
+                </div>
+                <div>
+                    2. In <span class="blank-line w-36 handwriting text-base student-ink" style="transform: rotate(0.6deg);">mutualism</span> both partners get benefit from each other.
+                </div>
+                <div>
+                    3. Planting a forest where none existed before is called <span class="blank-line w-36 handwriting text-base student-ink" style="transform: rotate(-0.4deg);">afforestation</span>.
+                </div>
+                <div>
+                    4. Forests are natural carbon <span class="blank-line w-32 handwriting text-base student-ink" style="transform: rotate(0.7deg);">sink</span>.
+                </div>
+                <div>
+                    5. Pitcher plant and Venus fly trap are <span class="blank-line w-36 handwriting text-base student-ink" style="transform: rotate(-0.6deg);">carnivorous</span> plants.
+                </div>
+            </div>
+        </section>
+
+        <!-- Section Q.4: Short Answer Questions -->
+        <section class="relative z-10">
+            <div class="flex justify-between items-center mb-3 bg-gray-100 px-2.5 py-1 border-l-4 border-gray-800">
+                <h2 class="font-bold text-sm sm:text-base">Q.4 Answer the following questions.</h2>
+                <span class="font-bold text-sm">(5 &times; 3 = 15)</span>
+            </div>
+
+            <div class="space-y-4 text-[13.5px]">
+                <!-- Question 1 -->
+                <div>
+                    <p class="font-bold text-gray-900">1. Define ecology.</p>
+                    <div class="lined-answer-area min-h-[62px] px-2 mt-0.5">
+                        <p class="handwriting text-[16px] student-ink" style="transform: rotate(-0.2deg);">
+                            <span class="underline font-bold">Ans:</span> The branch of biology that deals with the study of interrelationship between living organisms and their environment is called ecology.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Question 2 -->
+                <div>
+                    <p class="font-bold text-gray-900">2. Differentiate between predator and prey.</p>
+                    <div class="lined-answer-area min-h-[92px] px-2 mt-0.5">
+                        <p class="handwriting text-[16px] student-ink" style="transform: rotate(0.15deg);">
+                            <span class="underline font-bold">Ans:</span> <span class="font-bold">Predator:</span> An organism that hunts, attacks and kills another organism for its food is called a predator (e.g., Lion, Hawk).<br>
+                            <span class="font-bold">Prey:</span> The organism that is hunted and eaten by a predator is called prey (e.g., Deer, Mouse).
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Question 3 -->
+                <div>
+                    <p class="font-bold text-gray-900">3. What is mutualism? Give one example.</p>
+                    <div class="lined-answer-area min-h-[62px] px-2 mt-0.5">
+                        <p class="handwriting text-[16px] student-ink" style="transform: rotate(-0.25deg);">
+                            <span class="underline font-bold">Ans:</span> A symbiotic relationship in which both organisms get benefit from each other is called mutualism. <span class="font-bold">Example:</span> Honeybee and flowering plants (bee gets nectar and flower gets pollinated).
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Question 4 -->
+                <div>
+                    <p class="font-bold text-gray-900">4. Write any three causes of deforestation.</p>
+                    <div class="lined-answer-area min-h-[92px] px-2 mt-0.5">
+                        <p class="handwriting text-[16px] student-ink" style="transform: rotate(0.2deg);">
+                            <span class="underline font-bold">Ans:</span> Three main causes of deforestation are:<br>
+                            (i) Cutting down trees for timber, fuel wood and furniture.<br>
+                            (ii) Clearing forest land for agriculture and farming. &nbsp; (iii) Urbanization and building roads/houses.
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Question 5 -->
+                <div>
+                    <p class="font-bold text-gray-900">5. List any three ways to control air pollution.</p>
+                    <div class="lined-answer-area min-h-[92px] px-2 mt-0.5">
+                        <p class="handwriting text-[16px] student-ink" style="transform: rotate(-0.15deg);">
+                            <span class="underline font-bold">Ans:</span> Three ways to control air pollution are:<br>
+                            (i) Planting more trees (afforestation and reforestation).<br>
+                            (ii) Using renewable energy sources like solar and wind energy instead of fossil fuels. &nbsp; (iii) Using public transport and fitting filters in factory chimneys.
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <div class="mt-6 pt-2 border-t border-gray-300 flex justify-between text-xs text-gray-500 relative z-10">
+            <span>GHS Parmoli Swabi - Science Department</span>
+            <span>Page 2 of 2</span>
+        </div>
+    </div>
+    </div><!-- End #sample-sheet-wrapper -->
+
+    <script>
+        // Configure PDF.js worker
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // Complete dataset of all 25 MCQs from the uploaded PDF with verified correct answers
+        const mcqs = [
+            // Left Column (1 - 13)
+            {
+                num: 1,
+                q: "The study of the interrelationship between organisms and their environment is called",
+                options: ["a) ecology", "b) geology", "c) physiology", "d) taxonomy"],
+                ans: 0
+            },
+            {
+                num: 2,
+                q: "Today the earth's atmosphere has about ______ oxygen.",
+                options: ["a) 0.04%", "b) 21%", "c) 50%", "d) 78%"],
+                ans: 1
+            },
+            {
+                num: 3,
+                q: "The amount of carbon dioxide in the atmosphere is about",
+                options: ["a) 0.04%", "b) 0.4%", "c) 4%", "d) 21%"],
+                ans: 0
+            },
+            {
+                num: 4,
+                q: "Organisms that make their own food by photosynthesis are called",
+                options: ["a) producers", "b) consumers", "c) decomposers", "d) predators"],
+                ans: 0
+            },
+            {
+                num: 5,
+                q: "A series of organisms through which energy is transferred in the form of food is a",
+                options: ["a) food web", "b) food chain", "c) carbon cycle", "d) pyramid"],
+                ans: 1
+            },
+            {
+                num: 6,
+                q: "Which of the following is a decomposer?",
+                options: ["a) Mouse", "b) Snake", "c) Fungi", "d) Owl"],
+                ans: 2
+            },
+            {
+                num: 7,
+                q: "The interaction in which one organism attacks and kills another for food is",
+                options: ["a) competition", "b) predation", "c) mutualism", "d) commensalism"],
+                ans: 1
+            },
+            {
+                num: 8,
+                q: "The increase in the average temperature of the earth is called",
+                options: ["a) deforestation", "b) global warming", "c) afforestation", "d) pollution"],
+                ans: 1
+            },
+            {
+                num: 9,
+                q: "Which gas is a leading greenhouse gas because it traps heat radiation?",
+                options: ["a) Oxygen", "b) Nitrogen", "c) Carbon dioxide", "d) Hydrogen"],
+                ans: 2
+            },
+            {
+                num: 10,
+                q: "A pyramid of energy is always broad at the base because",
+                options: ["a) producers have the most energy", "b) consumers have the most energy", "c) decomposers are fewer", "d) energy increases upward"],
+                ans: 0
+            },
+            {
+                num: 11,
+                q: "A mosquito feeding on human blood is an example of",
+                options: ["a) mutualism", "b) parasitism", "c) commensalism", "d) predation"],
+                ans: 1
+            },
+            {
+                num: 12,
+                q: "Bacteria in human intestine get food and provide vitamins in return. This is",
+                options: ["a) parasitism", "b) mutualism", "c) competition", "d) predation"],
+                ans: 1
+            },
+            {
+                num: 13,
+                q: "A bird building a nest on a tree is an example of",
+                options: ["a) commensalism", "b) mutualism", "c) parasitism", "d) competition"],
+                ans: 0
+            },
+            // Right Column (14 - 25)
+            {
+                num: 14,
+                q: "Pitcher plant traps insects to fulfil its deficiency of",
+                options: ["a) nitrogen", "b) water", "c) light", "d) carbon"],
+                ans: 0
+            },
+            {
+                num: 15,
+                q: "Energy decreases along a food chain mainly because it is lost as",
+                options: ["a) sunlight", "b) heat and waste", "c) water", "d) oxygen"],
+                ans: 1
+            },
+            {
+                num: 16,
+                q: "Reforestation reduces global warming because trees",
+                options: ["a) release more carbon dioxide", "b) absorb carbon dioxide", "c) produce methane", "d) trap heat"],
+                ans: 1
+            },
+            {
+                num: 17,
+                q: "A greenhouse keeps the temperature higher than the surroundings because glass or plastic",
+                options: ["a) traps heat energy", "b) absorbs oxygen", "c) cools the air", "d) stops sunlight"],
+                ans: 0
+            },
+            {
+                num: 18,
+                q: "A frog eats grasshoppers and is eaten by snakes. The frog is",
+                options: ["a) only a predator", "b) only prey", "c) both predator and prey", "d) a decomposer"],
+                ans: 2
+            },
+            {
+                num: 19,
+                q: "Hunters kill most of the hawks and owls in a forest. What will happen to the number of mice?",
+                options: ["a) Increase", "b) Decrease", "c) Remain same", "d) Become zero"],
+                ans: 0
+            },
+            {
+                num: 20,
+                q: "A farmer wants to grow vegetables that cannot withstand cold in a cold region. He should use a",
+                options: ["a) open field", "b) greenhouse", "c) dam", "d) dry land"],
+                ans: 1
+            },
+            {
+                num: 21,
+                q: "A town wants to reduce air pollution. The best step is to",
+                options: ["a) use solar and wind energy", "b) burn more coal", "c) cut more trees", "d) use more plastic"],
+                ans: 0
+            },
+            {
+                num: 22,
+                q: "Planting a forest on land where there was no forest before is",
+                options: ["a) reforestation", "b) afforestation", "c) deforestation", "d) migration"],
+                ans: 1
+            },
+            {
+                num: 23,
+                q: "A village stream is polluted with sewage and plastic bags. The best solution is to",
+                options: ["a) treat sewage and use less plastic", "b) dump more waste", "c) dig more wells", "d) cut trees nearby"],
+                ans: 0
+            },
+            {
+                num: 24,
+                q: "A thermometer is kept in a closed glass jar in the sun for 20 minutes. Its temperature will be",
+                options: ["a) lower than outside", "b) same as outside", "c) higher than outside", "d) zero"],
+                ans: 2
+            },
+            {
+                num: 25,
+                q: "Rain and floods change the water supply of an area. Which action is best to keep the ecosystem healthy?",
+                options: ["a) Wise use of water and treating sewage", "b) Wasting water", "c) Dumping waste in rivers", "d) Cutting wetlands"],
+                ans: 0
+            }
+        ];
+
+        function renderMCQs() {
+            const container = document.getElementById('mcq-container');
+            
+            // Split into two columns like the original test sheet (1-13 left, 14-25 right)
+            const leftCol = document.createElement('div');
+            leftCol.className = 'space-y-2.5';
+            
+            const rightCol = document.createElement('div');
+            rightCol.className = 'space-y-2.5';
+
+            mcqs.forEach((item) => {
+                const qDiv = document.createElement('div');
+                qDiv.className = 'break-inside-avoid';
+
+                const questionText = document.createElement('p');
+                questionText.className = 'font-medium text-gray-900 mb-1';
+                questionText.textContent = `${item.num}. ${item.q}`;
+                qDiv.appendChild(questionText);
+
+                const optionsGrid = document.createElement('div');
+                optionsGrid.className = 'grid grid-cols-2 gap-x-2 gap-y-1 pl-3';
+
+                item.options.forEach((opt, idx) => {
+                    const optLabel = document.createElement('div');
+                    optLabel.className = 'flex items-center text-gray-800';
+
+                    const bubble = document.createElement('span');
+                    bubble.className = 'bubble';
+                    if (idx === item.ans) {
+                        bubble.classList.add('shaded', 'student-bubble');
+                    }
+
+                    const textSpan = document.createElement('span');
+                    textSpan.textContent = opt;
+                    if (idx === item.ans) {
+                        textSpan.className = 'font-medium';
+                    }
+
+                    optLabel.appendChild(bubble);
+                    optLabel.appendChild(textSpan);
+                    optionsGrid.appendChild(optLabel);
+                });
+
+                qDiv.appendChild(optionsGrid);
+
+                if (item.num <= 13) {
+                    leftCol.appendChild(qDiv);
+                } else {
+                    rightCol.appendChild(qDiv);
+                }
+            });
+
+            container.appendChild(leftCol);
+            container.appendChild(rightCol);
+        }
+
+        let inkVisible = true;
+        let placementMode = 'text'; // 'text' or 'bubble'
+        let customApiKey = localStorage.getItem('gemini_test_solver_key') || '';
+
+        function toggleApiKeyModal() {
+            const panel = document.getElementById('apiKeyPanel');
+            const input = document.getElementById('customApiKeyInput');
+            input.value = customApiKey;
+            panel.classList.toggle('hidden');
+        }
+
+        function saveCustomApiKey() {
+            const val = document.getElementById('customApiKeyInput').value.trim();
+            customApiKey = val;
+            if (val) {
+                localStorage.setItem('gemini_test_solver_key', val);
+                showBannerMessage('API key saved! You can now upload a PDF for automatic AI solving.', false);
+            } else {
+                localStorage.removeItem('gemini_test_solver_key');
+                showBannerMessage('API key cleared.', false);
+            }
+            document.getElementById('apiKeyPanel').classList.add('hidden');
+        }
+
+        function setPlacementMode(mode) {
+            placementMode = mode;
+            const textBtn = document.getElementById('modeTextBtn');
+            const bubbleBtn = document.getElementById('modeBubbleBtn');
+            if (mode === 'text') {
+                textBtn.className = 'px-2.5 py-1 bg-indigo-600 text-white font-semibold rounded cursor-pointer';
+                bubbleBtn.className = 'px-2.5 py-1 bg-white text-indigo-800 border border-indigo-300 font-semibold rounded cursor-pointer';
+            } else {
+                bubbleBtn.className = 'px-2.5 py-1 bg-indigo-600 text-white font-semibold rounded cursor-pointer';
+                textBtn.className = 'px-2.5 py-1 bg-white text-indigo-800 border border-indigo-300 font-semibold rounded cursor-pointer';
+            }
+        }
+
+        function toggleInk() {
+            inkVisible = !inkVisible;
+            const inkElements = document.querySelectorAll('.student-ink, .ink-overlay-item, .ink-bubble-fill');
+            const bubbles = document.querySelectorAll('.student-bubble');
+            const btn = document.getElementById('toggleInkBtn');
+
+            inkElements.forEach(el => {
+                el.style.visibility = inkVisible ? 'visible' : 'hidden';
+            });
+
+            bubbles.forEach(b => {
+                if (inkVisible) {
+                    b.classList.add('shaded');
+                } else {
+                    b.classList.remove('shaded');
+                }
+            });
+
+            btn.textContent = inkVisible ? 'Hide Student Answers' : 'Show Student Answers';
+        }
+
+        function showBannerMessage(msg, isError = true) {
+            const banner = document.getElementById('messageBanner');
+            const text = document.getElementById('messageText');
+            text.textContent = msg;
+            banner.className = `no-print max-w-4xl mx-auto mb-4 p-3.5 rounded-lg flex items-center justify-between text-xs font-medium border ${
+                isError ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+            }`;
+            banner.classList.remove('hidden');
+        }
+
+        function resetToSample() {
+            document.getElementById('uploaded-sheets-container').classList.add('hidden');
+            document.getElementById('uploaded-sheets-container').innerHTML = '';
+            document.getElementById('manualToolsBar').classList.add('hidden');
+            document.getElementById('sample-sheet-wrapper').classList.remove('hidden');
+            document.getElementById('sampleBtn').classList.add('hidden');
+            document.getElementById('statusSubtext').textContent = 'Showing sample solved sheet • Upload any PDF to solve';
+        }
+
+        // Exponential backoff fetch helper for Gemini API calls
+        async function fetchWithBackoff(url, options, maxRetries = 4) {
+            let delay = 1000;
+            for (let attempt = 0; attempt <= maxRetries; attempt++) {
+                try {
+                    const response = await fetch(url, options);
+                    if (response.ok) return response;
+                    if (response.status !== 429 && response.status < 500) {
+                        const errBody = await response.text();
+                        throw new Error(`API error (${response.status}): ${errBody}`);
+                    }
+                } catch (err) {
+                    if (attempt === maxRetries) throw err;
+                }
+                await new Promise(res => setTimeout(res, delay));
+                delay *= 2;
+            }
+        }
+
+        // Convert uploaded PDF or Image into high-res page images
+        async function extractPageImages(file) {
+            if (file.type === 'application/pdf') {
+                const arrayBuffer = await file.arrayBuffer();
+                const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                const pages = [];
+                for (let i = 1; i <= pdf.numPages; i++) {
+                    const page = await pdf.getPage(i);
+                    const viewport = page.getViewport({ scale: 2.0 });
+                    const canvas = document.createElement('canvas');
+                    const ctx = canvas.getContext('2d');
+                    canvas.width = viewport.width;
+                    canvas.height = viewport.height;
+                    await page.render({ canvasContext: ctx, viewport }).promise;
+                    pages.push({
+                        pageNum: i,
+                        dataUrl: canvas.toDataURL('image/jpeg', 0.92),
+                        width: viewport.width,
+                        height: viewport.height
+                    });
+                }
+                return pages;
+            } else if (file.type.startsWith('image/')) {
+                return new Promise((resolve, reject) => {
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                        const img = new Image();
+                        img.onload = () => {
+                            resolve([{
+                                pageNum: 1,
+                                dataUrl: reader.result,
+                                width: img.width,
+                                height: img.height
+                            }]);
+                        };
+                        img.onerror = reject;
+                        img.src = reader.result;
+                    };
+                    reader.onerror = reject;
+                    reader.readAsDataURL(file);
+                });
+            }
+            throw new Error('Please upload a valid PDF or image file.');
+        }
+
+        // Analyze a single page image with Gemini Vision to get exact answers & normalized coordinates
+        async function solvePageWithGemini(pageObj, pageIndex, totalPages) {
+            const base64Data = pageObj.dataUrl.split(',')[1];
+            const apiKey = customApiKey || "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
+
+            const systemInstruction = `You are an expert school/college exam solver and document layout analyzer.
+Examine the uploaded test page image carefully. Solve EVERY question, blank, true/false bracket, MCQ option bubble/checkbox, and header field (put realistic student Name like "Muhammad Talha" and Roll No "14" if blank) accurately as a neat, intelligent student would attempt it.
+Return precise normalized bounding boxes (0 to 1000 scale, where [0,0] is top-left and [1000,1000] is bottom-right) indicating the EXACT location on the sheet where the student's blue-pen ink should appear:
+- For MCQ bubbles/circles/checkboxes (type: "bubble"): give the exact center box [ymin, xmin, ymax, xmax] of the correct option's circle/bubble (or around the option letter if there is no circle).
+- For True/False parentheses/boxes (type: "short_text"): give the exact box inside the "(   )" or blank box where "T" or "F" should be written.
+- For Fill-in-the-blanks & Header fields (type: "short_text"): give the box directly on top of the blank underline.
+- For Short/Long Subjective Questions (type: "paragraph"): give the bounding box [ymin, xmin, ymax, xmax] of the empty answer area / ruled lines directly below the question prompt where the student writes "Ans: ...". Keep answers concise, clear, accurate, and sized to fit cleanly inside that empty space without overlapping the next question!`;
+
+            const prompt = `Solve all questions on Page ${pageIndex + 1} of ${totalPages} of this exam paper and provide the exact overlay coordinates for every answer.`;
+
+            const payload = {
+                contents: [{
+                    role: "user",
+                    parts: [
+                        { text: prompt },
+                        {
+                            inlineData: {
+                                mimeType: "image/jpeg",
+                                data: base64Data
+                            }
+                        }
+                    ]
+                }],
+                systemInstruction: {
+                    parts: [{ text: systemInstruction }]
+                },
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "OBJECT",
+                        properties: {
+                            annotations: {
+                                type: "ARRAY",
+                                items: {
+                                    type: "OBJECT",
+                                    properties: {
+                                        type: {
+                                            type: "STRING",
+                                            enum: ["bubble", "short_text", "paragraph"]
+                                        },
+                                        text: {
+                                            type: "STRING",
+                                            description: "Handwritten text to write (e.g., 'T', 'F', 'Decomposers', 'Ans: ...'). Empty if type is bubble."
+                                        },
+                                        ymin: { type: "NUMBER" },
+                                        xmin: { type: "NUMBER" },
+                                        ymax: { type: "NUMBER" },
+                                        xmax: { type: "NUMBER" }
+                                    },
+                                    required: ["type", "text", "ymin", "xmin", "ymax", "xmax"]
+                                }
+                            }
+                        },
+                        required: ["annotations"]
+                    }
+                }
+            };
+
+            const response = await fetchWithBackoff(apiUrl, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const result = await response.json();
+            const rawJson = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+            if (!rawJson) {
+                throw new Error(`Could not extract solutions for Page ${pageIndex + 1}.`);
+            }
+            return JSON.parse(rawJson);
+        }
+
+        // Make handwritten annotations draggable so the user can fine-tune placement if needed
+        function makeDraggable(el, container) {
+            let isDragging = false;
+            let startX, startY, origLeft, origTop;
+
+            el.addEventListener('mousedown', (e) => {
+                // Allow normal text editing when focused unless dragging near edges or non-editable bubble
+                if (el.isContentEditable && document.activeElement === el) return;
+                isDragging = true;
+                const rect = el.getBoundingClientRect();
+                const parentRect = container.getBoundingClientRect();
+                startX = e.clientX;
+                startY = e.clientY;
+                origLeft = ((rect.left - parentRect.left) / parentRect.width) * 100;
+                origTop = ((rect.top - parentRect.top) / parentRect.height) * 100;
+                e.preventDefault();
+            });
+
+            window.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                const parentRect = container.getBoundingClientRect();
+                const dxPct = ((e.clientX - startX) / parentRect.width) * 100;
+                const dyPct = ((e.clientY - startY) / parentRect.height) * 100;
+                el.style.left = `${Math.max(0, Math.min(98, origLeft + dxPct))}%`;
+                el.style.top = `${Math.max(0, Math.min(98, origTop + dyPct))}%`;
+            });
+
+            window.addEventListener('mouseup', () => {
+                isDragging = false;
+            });
+
+            el.addEventListener('dblclick', (e) => {
+                if (el.isContentEditable && document.activeElement === el) return;
+                e.stopPropagation();
+                el.remove();
+            });
+        }
+
+        // Render an uploaded page image with its handwritten AI/manual overlay annotations
+        function renderSolvedUploadedPage(pageObj, annotations) {
+            const pageDiv = document.createElement('div');
+            pageDiv.className = 'uploaded-sheet-page';
+
+            const img = document.createElement('img');
+            img.src = pageObj.dataUrl;
+            img.className = 'page-bg';
+            img.alt = `Test Page ${pageObj.pageNum}`;
+            pageDiv.appendChild(img);
+
+            annotations.forEach((item) => {
+                const topPct = (item.ymin / 1000) * 100;
+                const leftPct = (item.xmin / 1000) * 100;
+                const widthPct = Math.max(2, ((item.xmax - item.xmin) / 1000) * 100);
+                const heightPct = Math.max(1.5, ((item.ymax - item.ymin) / 1000) * 100);
+
+                if (item.type === 'bubble') {
+                    const bubble = document.createElement('div');
+                    bubble.className = 'ink-bubble-fill';
+                    bubble.style.top = `${topPct + heightPct / 2}%`;
+                    bubble.style.left = `${leftPct + widthPct / 2}%`;
+                    bubble.title = 'Double-click to remove • Drag to adjust';
+                    bubble.addEventListener('dblclick', (e) => {
+                        e.stopPropagation();
+                        bubble.remove();
+                    });
+                    makeDraggable(bubble, pageDiv);
+                    pageDiv.appendChild(bubble);
+                } else {
+                    const textEl = document.createElement('div');
+                    textEl.className = 'ink-overlay-item';
+                    textEl.contentEditable = 'true';
+                    textEl.spellcheck = false;
+                    textEl.title = 'Click to edit text • Drag border to reposition • Double-click border to delete';
+
+                    // Slight natural handwriting tilt
+                    const tilt = (Math.random() * 0.7 - 0.35).toFixed(2);
+                    textEl.style.transform = `rotate(${tilt}deg)`;
+                    textEl.style.top = `${topPct}%`;
+                    textEl.style.left = `${leftPct}%`;
+
+                    if (item.type === 'short_text') {
+                        textEl.style.minWidth = `${widthPct}%`;
+                        textEl.style.textAlign = 'center';
+                        textEl.style.fontSize = 'clamp(13px, 1.65vw, 17px)';
+                        textEl.style.fontWeight = '700';
+                        // Shift slightly upward so it sits right on the line
+                        textEl.style.top = `${Math.max(0, topPct - 0.5)}%`;
+                        textEl.textContent = item.text;
+                    } else {
+                        textEl.style.width = `${widthPct}%`;
+                        textEl.style.maxHeight = `${heightPct + 3}%`;
+                        textEl.style.fontSize = 'clamp(12px, 1.5vw, 15.5px)';
+                        textEl.innerHTML = item.text.replace(/\n/g, '<br>');
+                    }
+
+                    makeDraggable(textEl, pageDiv);
+                    pageDiv.appendChild(textEl);
+                }
+            });
+
+            // Allow clicking directly on any empty area of the uploaded page to add handwritten text or bubbles
+            pageDiv.addEventListener('click', (e) => {
+                if (e.target !== pageDiv) return;
+                const rect = pageDiv.getBoundingClientRect();
+                const leftPct = ((e.clientX - rect.left) / rect.width) * 100;
+                const topPct = ((e.clientY - rect.top) / rect.height) * 100;
+
+                if (placementMode === 'bubble') {
+                    const bubble = document.createElement('div');
+                    bubble.className = 'ink-bubble-fill';
+                    bubble.style.left = `${leftPct}%`;
+                    bubble.style.top = `${topPct}%`;
+                    bubble.title = 'Double-click to remove • Drag to adjust';
+                    bubble.addEventListener('dblclick', (ev) => {
+                        ev.stopPropagation();
+                        bubble.remove();
+                    });
+                    makeDraggable(bubble, pageDiv);
+                    pageDiv.appendChild(bubble);
+                } else {
+                    const textEl = document.createElement('div');
+                    textEl.className = 'ink-overlay-item';
+                    textEl.contentEditable = 'true';
+                    textEl.spellcheck = false;
+                    textEl.style.left = `${leftPct}%`;
+                    textEl.style.top = `${Math.max(0, topPct - 1)}%`;
+                    textEl.style.fontSize = 'clamp(13px, 1.6vw, 16.5px)';
+                    textEl.style.minWidth = '60px';
+                    textEl.textContent = 'Ans: ';
+                    makeDraggable(textEl, pageDiv);
+                    pageDiv.appendChild(textEl);
+                    textEl.focus();
+                }
+            });
+
+            return pageDiv;
+        }
+
+        // Main handler when user uploads a PDF or image
+        async function handleFileUpload(event) {
+            const file = event.target.files?.[0];
+            if (!file) return;
+
+            const banner = document.getElementById('processingBanner');
+            const titleEl = document.getElementById('processingTitle');
+            const detailEl = document.getElementById('processingDetail');
+            const container = document.getElementById('uploaded-sheets-container');
+            const sampleWrapper = document.getElementById('sample-sheet-wrapper');
+
+            document.getElementById('messageBanner').classList.add('hidden');
+            banner.classList.remove('hidden');
+            titleEl.textContent = `Processing "${file.name}"...`;
+            detailEl.textContent = 'Converting pages into high-resolution sheets...';
+
+            let pages = [];
+            try {
+                pages = await extractPageImages(file);
+                container.innerHTML = '';
+
+                // Always render the blank pages immediately so the user can view/annotate even if API returns 403
+                const renderedPageEls = pages.map(p => {
+                    const el = renderSolvedUploadedPage(p, []);
+                    container.appendChild(el);
+                    return el;
+                });
+
+                sampleWrapper.classList.add('hidden');
+                container.classList.remove('hidden');
+                document.getElementById('sampleBtn').classList.remove('hidden');
+                document.getElementById('manualToolsBar').classList.remove('hidden');
+
+                for (let i = 0; i < pages.length; i++) {
+                    titleEl.textContent = `Solving Page ${i + 1} of ${pages.length}...`;
+                    detailEl.textContent = 'AI is reading questions, locating blanks/bubbles, and writing student answers...';
+
+                    const solutionData = await solvePageWithGemini(pages[i], i, pages.length);
+                    const solvedPageEl = renderSolvedUploadedPage(pages[i], solutionData.annotations || []);
+                    container.replaceChild(solvedPageEl, renderedPageEls[i]);
+                }
+
+                document.getElementById('statusSubtext').textContent = `Solved "${file.name}" (${pages.length} page${pages.length > 1 ? 's' : ''}) • Click any answer to edit or drag`;
+
+                inkVisible = true;
+                document.getElementById('toggleInkBtn').textContent = 'Hide Student Answers';
+                showBannerMessage(`Done! Solved ${pages.length} page(s). Tip: Click any handwritten answer to edit text, drag to adjust position, or click "Print / Save as PDF".`, false);
+            } catch (err) {
+                console.error(err);
+                const is403 = String(err.message).includes('403') || String(err.message).includes('PERMISSION_DENIED');
+                if (is403 && pages.length > 0) {
+                    document.getElementById('statusSubtext').textContent = `Loaded "${file.name}" in Manual Handwriting Mode (API 403 restricted)`;
+                    showBannerMessage('Auto-AI solving returned 403 (Permission Denied in this preview environment). Your English test is loaded below—click "API Key" at the top to add your own Gemini key, or simply click anywhere on the test sheet to write handwritten answers and shade bubbles!', true);
+                } else {
+                    showBannerMessage(`Error solving test: ${err.message || 'Please try again with a clear PDF or image.'}`, true);
+                }
+            } finally {
+                banner.classList.add('hidden');
+                event.target.value = ''; // Allow re-uploading same file
+            }
+        }
+
+        window.onload = renderMCQs;
+    </script>
+</body>
+</html>

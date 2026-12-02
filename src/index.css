@@ -1,0 +1,163 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-serif-paper: "Source Serif 4", Georgia, serif;
+    --font-mono-num: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    --font-rtl-naskh: "Noto Naskh Arabic", Tahoma, sans-serif;
+    --font-rtl-nastaliq: "Noto Nastaliq Urdu", "Noto Naskh Arabic", serif;
+    --font-ink: "Kalam", cursive;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+}
+
+.font-paper-ltr {
+  font-family: var(--font-serif-paper);
+}
+
+.font-paper-naskh {
+  font-family: var(--font-rtl-naskh);
+  line-height: 1.9;
+}
+
+.font-paper-nastaliq {
+  font-family: var(--font-rtl-nastaliq);
+  line-height: 2.25;
+}
+
+.font-ink {
+  font-family: var(--font-ink);
+}
+
+.font-mono-tabular {
+  font-family: var(--font-mono-num);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Strict A4 Sheet Preview Styling */
+.a4-sheet {
+  width: 210mm;
+  height: 297mm;
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08), 0 8px 24px rgba(15, 23, 42, 0.06);
+  border: 1px solid #e2e8f0;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* OMR Bubble */
+.omr-bubble {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 13px;
+  height: 13px;
+  border: 1.25px solid #1e293b;
+  border-radius: 50%;
+  font-family: var(--font-sans);
+  font-size: 7.5px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+  background: #ffffff;
+  color: #0f172a;
+  direction: ltr;
+}
+
+.omr-bubble.omr-correct {
+  background-color: #059669;
+  border-color: #047857;
+  color: #ffffff;
+}
+
+.omr-bubble.omr-shaded {
+  background: radial-gradient(circle at 40% 40%, #254eb8 20%, #16327a 85%, #0f2357 100%);
+  border-color: #1e3a8a;
+  color: transparent;
+}
+
+/* Ruled Answer Line */
+.ruled-line {
+  width: 100%;
+  border-bottom: 1px solid #94a3b8;
+  display: block;
+}
+
+/* Print Rules: Print only the strict max-4-page A4 document */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-stage {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+    overflow: visible !important;
+    display: block !important;
+  }
+
+  .a4-sheet {
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    max-height: 297mm !important;
+    page-break-after: always !important;
+    break-after: page !important;
+  }
+
+  .a4-sheet:last-of-type {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  .uploaded-print-page {
+    margin: 0 !important;
+    box-shadow: none !important;
+    border: none !important;
+    width: 210mm !important;
+    height: 297mm !important;
+    max-height: 297mm !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    overflow: hidden !important;
+  }
+
+  .uploaded-print-page:last-of-type {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+
+  [contenteditable="true"]:hover,
+  [contenteditable="true"]:focus {
+    outline: none !important;
+    background: transparent !important;
+  }
+}

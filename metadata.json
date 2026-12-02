@@ -1,0 +1,8 @@
+{
+  "name": "ExamSuite",
+  "description": "All-around examination platform combining AI paper generation, multilingual composition, answer key solving, instant auto-grading, and a teacher review and analytics portal with strict 4-page pagination.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

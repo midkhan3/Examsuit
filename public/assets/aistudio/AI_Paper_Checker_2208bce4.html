@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>SnapGrade AI — Auto-Grader for Student Sheets</title>
+
+    <!-- Embedded PWA Manifest for Android Installation -->
+    <link rel="manifest" id="pwaManifest">
+
+    <!-- Fonts for Clean UI & Teacher Red-Pen Handwriting -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Kalam:wght@400;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- PDF.js for reading multi-page PDF answer keys or test papers -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #020617;
+            color: #f8fafc;
+            margin: 0;
+            padding: 0;
+            min-height: 100dvh;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .teacher-ink {
+            font-family: 'Kalam', cursive;
+            color: #dc2626;
+            text-shadow: 0.4px 0.4px 0.8px rgba(185, 28, 28, 0.35);
+            user-select: none;
+        }
+
+        /* Scanned Paper Stage */
+        .paper-stage {
+            position: relative;
+            width: 100%;
+            max-width: 680px;
+            margin: 0 auto;
+            background: #ffffff;
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.5);
+        }
+
+        .scanned-image {
+            width: 100%;
+            height: auto;
+            display: block;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        /* Red-Pen Annotation Elements placed automatically by AI */
+        .grade-mark {
+            position: absolute;
+            transform: translate(-50%, -50%);
+            z-index: 20;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            pointer-events: none;
+        }
+
+        /* Circled Score Stamp Badge */
+        .score-stamp {
+            border: 3px solid #dc2626;
+            border-radius: 50% 46% 52% 48% / 46% 52% 48% 54%;
+            padding: 6px 14px;
+            background: rgba(255, 255, 255, 0.92);
+            transform: rotate(-7deg);
+            box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+            text-align: center;
+            line-height: 1.05;
+        }
+    </style>
+</head>
+<body class="flex flex-col justify-between">
+
+    <!-- Top Mobile App Bar -->
+    <header class="sticky top-0 z-40 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-red-600 flex items-center justify-center shadow-md shadow-red-950/50 shrink-0">
+                <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="text-sm font-extrabold tracking-tight text-white leading-tight">SnapGrade AI</h1>
+                <p class="text-[11px] text-slate-400 leading-tight" id="headerSubtitle">Auto-Tally Screenshots with Answer Key</p>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+            <!-- Download App HTML Button -->
+            <button onclick="downloadAppHtmlFile()" title="Download index.html file" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+                </svg>
+            </button>
+
+            <!-- API Key Settings Button -->
+            <button onclick="toggleModal('apiModal')" title="Gemini AI Key" class="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/>
+                </svg>
+            </button>
+
+            <!-- Export / Screenshot Button -->
+            <button onclick="exportAllGradedScreenshots()" id="exportBtn" class="hidden px-3 py-1.5 bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white text-xs font-bold rounded-lg shadow flex items-center gap-1.5 transition cursor-pointer">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/>
+                </svg>
+                <span>Export Graded</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Hidden Multi-Screenshot & Answer Key Inputs -->
+    <input type="file" id="screenshotsInput" accept="image/*,application/pdf" multiple class="hidden" onchange="handleScreenshotsUpload(event)">
+    <input type="file" id="answerKeyFileInput" accept="image/*,application/pdf" multiple class="hidden" onchange="handleAnswerKeyFile(event)">
+
+    <!-- Toast / Status Notification Banner -->
+    <div id="toastBanner" class="hidden mx-3 mt-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 shadow-lg z-30">
+        <span id="toastMessage"></span>
+        <button onclick="this.parentElement.classList.add('hidden')" class="underline font-bold shrink-0">OK</button>
+    </div>
+
+    <!-- Main Content Workspace -->
+    <main class="flex-1 flex flex-col justify-between p-3 pb-10">
+
+        <!-- Empty / Welcome Launchpad -->
+        <div id="welcomeCard" class="max-w-md mx-auto my-auto w-full bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center shadow-2xl">
+            <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-red-500 to-rose-700 flex items-center justify-center shadow-lg shadow-red-900/40">
+                <svg class="w-9 h-9 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                </svg>
+            </div>
+            <h2 class="text-xl font-extrabold text-white mb-1.5">AI Auto-Grader for Student Sheets</h2>
+            <p class="text-xs text-slate-400 leading-relaxed mb-5">
+                Step 1: Upload or enter the official Solution / Answer Key.<br>
+                Step 2: Select one or multiple screenshots of the student's attempted paper to tally and annotate automatically.
+            </p>
+
+            <!-- Step 1: Answer Key Status & Upload Card -->
+            <div class="mb-4 p-3 rounded-xl bg-slate-800/80 border border-slate-700 text-left">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                    <div class="flex items-center gap-2">
+                        <span id="keyStatusDot" class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+                        <span class="text-xs font-bold text-slate-200" id="keyStatusLabel">No Answer Key Loaded</span>
+                    </div>
+                    <button onclick="clearAnswerKey()" id="clearKeyBtn" class="hidden text-[11px] text-rose-400 hover:text-rose-300 font-semibold cursor-pointer">Clear</button>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button onclick="document.getElementById('answerKeyFileInput').click()" class="py-2 px-2.5 bg-amber-600/20 hover:bg-amber-600/30 border border-amber-500/40 text-amber-300 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>📄 Upload Key (PDF/Img)</span>
+                    </button>
+                    <button onclick="toggleModal('keyTextModal')" class="py-2 px-2.5 bg-slate-700 hover:bg-slate-600 border border-slate-600 text-slate-200 text-xs font-bold rounded-lg flex items-center justify-center gap-1.5 cursor-pointer">
+                        <span>⌨️ Type / Edit Key</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <!-- Primary Multi-Screenshot Upload Button -->
+                <button onclick="document.getElementById('screenshotsInput').click()" class="w-full py-3.5 px-4 bg-red-600 hover:bg-red-500 active:scale-[0.99] text-white font-bold text-sm rounded-xl shadow-lg shadow-red-950/50 flex items-center justify-center gap-2.5 transition cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+                    </svg>
+                    <span>Upload Student Screenshots (Multi)</span>
+                </button>
+
+                <!-- Demo Sample Student Attempted Paper -->
+                <button onclick="loadDemoStudentPaper()" class="w-full py-2.5 px-4 text-xs text-indigo-400 hover:text-indigo-300 font-semibold underline cursor-pointer">
+                    Try with Sample Attempted Test Paper
+                </button>
+            </div>
+        </div>
+
+        <!-- Active Paper Grading Workspace (Hidden until screenshots loaded) -->
+        <div id="graderWorkspace" class="hidden w-full max-w-2xl mx-auto space-y-3">
+
+            <!-- Active Answer Key Indicator Strip inside Workspace -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+                <div class="flex items-center gap-2 truncate">
+                    <span id="workspaceKeyDot" class="w-2 h-2 rounded-full bg-slate-500 shrink-0"></span>
+                    <span id="workspaceKeyText" class="text-slate-300 font-semibold truncate">Answer Key: Not set (AI uses general knowledge)</span>
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="document.getElementById('answerKeyFileInput').click()" class="px-2 py-1 bg-amber-600/20 border border-amber-500/40 text-amber-300 font-bold rounded-md cursor-pointer">Upload Key</button>
+                    <button onclick="toggleModal('keyTextModal')" class="px-2 py-1 bg-slate-800 border border-slate-700 text-slate-300 font-bold rounded-md cursor-pointer">Edit Key</button>
+                </div>
+            </div>
+
+            <!-- Total Tally Summary & Re-Run AI Bar -->
+            <div class="bg-slate-900 border border-slate-800 rounded-xl p-2.5 flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-400">Total Tally:</span>
+                    <span id="totalScoreDisplay" class="px-2.5 py-1 bg-red-950/70 border border-red-700/60 rounded-lg text-sm font-extrabold text-red-300">0 / 0</span>
+                    <span id="pageCountBadge" class="text-[11px] text-slate-400 font-medium"></span>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                    <button onclick="runAIAutoGradeAllPages()" id="aiGradeBtn" class="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-lg flex items-center gap-1.5 shadow cursor-pointer">
+                        <svg id="aiSpinner" class="hidden animate-spin w-3.5 h-3.5" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
+                        </svg>
+                        <span id="aiGradeBtnLabel">✨ Re-Tally with AI</span>
+                    </button>
+                    <button onclick="document.getElementById('screenshotsInput').click()" class="px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg border border-slate-700 cursor-pointer">
+                        Upload New
+                    </button>
+                </div>
+            </div>
+
+            <!-- Multi-Page Annotated Screenshots Container -->
+            <div id="pagesListContainer" class="space-y-5"></div>
+        </div>
+    </main>
+
+    <!-- Annotated Screenshot Preview & Share Modal -->
+    <div id="screenshotModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-4 shadow-2xl flex flex-col max-h-[90dvh]">
+            <div class="flex items-center justify-between mb-2.5">
+                <h3 class="text-sm font-extrabold text-white" id="modalScreenshotTitle">Annotated Scan Ready</h3>
+                <button onclick="toggleModal('screenshotModal')" class="text-slate-400 hover:text-white text-lg font-bold px-2 cursor-pointer">&times;</button>
+            </div>
+            <div id="modalPreviewGallery" class="overflow-y-auto space-y-3 rounded-xl border border-slate-700 bg-black p-2 mb-3 flex-1"></div>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="shareScreenshotsNative()" id="nativeShareBtn" class="py-2.5 px-3 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer">
+                    <span>Share (WhatsApp/Drive)</span>
+                </button>
+                <button onclick="downloadAllRenderedImages()" class="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5 cursor-pointer text-center">
+                    <span>Save All to Device</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Type / Paste Answer Key Modal -->
+    <div id="keyTextModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl">
+            <div class="flex items-center justify-between mb-2">
+                <h3 class="text-sm font-extrabold text-white">Solution / Answer Key</h3>
+                <button onclick="toggleModal('keyTextModal')" class="text-slate-400 hover:text-white text-lg font-bold px-1 cursor-pointer">&times;</button>
+            </div>
+            <p class="text-xs text-slate-400 leading-relaxed mb-3">
+                Enter the correct answers and marks per question (e.g. <code>1. a  2. b  3. a ...</code> or full marking scheme). AI will tally every student screenshot against this key.
+            </p>
+            <textarea id="answerKeyTextarea" rows="7" placeholder="Example:&#10;Q1 MCQs: 1-a, 2-b, 3-a, 4-a, 5-b, 6-c, 7-b, 8-b, 9-c, 10-a...&#10;Q2 T/F: 1-T, 2-F, 3-F, 4-T, 5-T" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white mb-3 focus:outline-none focus:border-amber-500 leading-relaxed"></textarea>
+            <div class="flex gap-2">
+                <button onclick="saveTypedAnswerKey()" class="flex-1 py-2.5 bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold rounded-xl cursor-pointer">Save Answer Key</button>
+                <button onclick="toggleModal('keyTextModal')" class="px-4 py-2.5 bg-slate-800 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gemini API Key Modal -->
+    <div id="apiModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 shadow-2xl">
+            <h3 class="text-sm font-extrabold text-white mb-1.5">Gemini Vision API Key</h3>
+            <p class="text-xs text-slate-400 leading-relaxed mb-3">
+                Paste your free Google AI Studio API key so SnapGrade AI can read student bubbles/handwriting and compare them with your Answer Key.
+            </p>
+            <input type="password" id="apiKeyInput" placeholder="AIzaSy..." class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white mb-3 focus:outline-none focus:border-indigo-500">
+            <div class="flex gap-2">
+                <button onclick="saveApiKey()" class="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold rounded-xl cursor-pointer">Save Key</button>
+                <button onclick="toggleModal('apiModal')" class="px-4 py-2.5 bg-slate-800 text-slate-300 text-xs font-semibold rounded-xl cursor-pointer">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configure PDF.js worker
+        if (window.pdfjsLib) {
+            pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+        }
+
+        // --- Setup Dynamic PWA Manifest ---
+        (function setupPWA() {
+            const svgIcon = encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="40" fill="#dc2626"/><path d="M52 100 L82 130 L142 66" fill="none" stroke="#ffffff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/></svg>`);
+            const manifest = {
+                name: "SnapGrade AI — Auto-Grader for Student Sheets",
+                short_name: "SnapGrade",
+                start_url: ".",
+                display: "standalone",
+                background_color: "#020617",
+                theme_color: "#dc2626",
+                icons: [
+                    { src: `data:image/svg+xml,${svgIcon}`, sizes: "192x192", type: "image/svg+xml" },
+                    { src: `data:image/svg+xml,${svgIcon}`, sizes: "512x512", type: "image/svg+xml" }
+                ]
+            };
+            const blob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+            document.getElementById('pwaManifest').href = URL.createObjectURL(blob);
+        })();
+
+        // --- Download Complete HTML File ---
+        function downloadAppHtmlFile() {
+            const htmlContent = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+            const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'index.html';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            showToast('Downloaded index.html! Host on Netlify Drop or GitHub Pages to open directly.');
+        }
+
+        // --- App State ---
+        let studentPages = [];
+        let renderedExportFiles = [];
+        let savedApiKey = localStorage.getItem('snapgrade_gemini_key') || '';
+        let answerKeyState = {
+            name: '',
+            text: '',
+            images: []
+        };
+
+        function showToast(msg, isError = false) {
+            const banner = document.getElementById('toastBanner');
+            const text = document.getElementById('toastMessage');
+            text.textContent = msg;
+            banner.className = `mx-3 mt-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold flex items-center justify-between gap-2 shadow-lg z-30 border ${
+                isError ? 'bg-red-950/90 border-red-700 text-red-200' : 'bg-emerald-950/90 border-emerald-700 text-emerald-200'
+            }`;
+            banner.classList.remove('hidden');
+        }
+
+        function updateAnswerKeyUI() {
+            const hasKey = answerKeyState.images.length > 0 || answerKeyState.text.trim().length > 0;
+            const label = answerKeyState.name || (answerKeyState.text.trim() ? 'Typed Answer Key Ready' : 'No Answer Key Loaded');
+
+            document.getElementById('keyStatusDot').className = `w-2.5 h-2.5 rounded-full ${hasKey ? 'bg-emerald-400' : 'bg-slate-500'}`;
+            document.getElementById('keyStatusLabel').textContent = label;
+            document.getElementById('clearKeyBtn').classList.toggle('hidden', !hasKey);
+
+            document.getElementById('workspaceKeyDot').className = `w-2 h-2 rounded-full shrink-0 ${hasKey ? 'bg-emerald-400' : 'bg-slate-500'}`;
+            document.getElementById('workspaceKeyText').textContent = hasKey
+                ? `Key Active: ${label}`
+                : 'Answer Key: Not set (AI uses general knowledge)';
+        }
+
+        function clearAnswerKey() {
+            answerKeyState = { name: '', text: '', images: [] };
+            document.getElementById('answerKeyTextarea').value = '';
+            updateAnswerKeyUI();
+            showToast('Answer key cleared.');
+        }
+
+        function saveTypedAnswerKey() {
+            const txt = document.getElementById('answerKeyTextarea').value.trim();
+            answerKeyState.text = txt;
+            if (txt && !answerKeyState.name) {
+                answerKeyState.name = `Custom Key (${txt.split('\n').length} lines)`;
+            } else if (!txt && answerKeyState.images.length === 0) {
+                answerKeyState.name = '';
+            }
+            updateAnswerKeyUI();
+            toggleModal('keyTextModal');
+            showToast('Solution / Answer Key saved!');
+        }
+
+        // Handle Teacher Uploading an Answer Key (Image(s) or Multi-Page PDF)
+        async function handleAnswerKeyFile(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+
+            try {
+                showToast(`Loading answer key (${files.length} file${files.length > 1 ? 's' : ''})...`);
+                const keyImages = [];
+
+                for (const file of files) {
+                    if (file.type === 'application/pdf') {
+                        const arrayBuffer = await file.arrayBuffer();
+                        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                        const maxPages = Math.min(pdf.numPages, 6);
+                        for (let i = 1; i <= maxPages; i++) {
+                            const page = await pdf.getPage(i);
+                            const viewport = page.getViewport({ scale: 1.8 });
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+                            canvas.width = viewport.width;
+                            canvas.height = viewport.height;
+                            await page.render({ canvasContext: ctx, viewport }).promise;
+                            keyImages.push(canvas.toDataURL('image/jpeg', 0.90));
+                        }
+                    } else if (file.type.startsWith('image/')) {
+                        const dataUrl = await readFileAsDataURL(file);
+                        keyImages.push(dataUrl);
+                    }
+                }
+
+                answerKeyState.images = keyImages;
+                answerKeyState.name = `${files[0].name}${files.length > 1 ? ` +${files.length - 1} more` : ''} (${keyImages.length} page${keyImages.length > 1 ? 's' : ''})`;
+                updateAnswerKeyUI();
+                showToast(`Answer Key loaded (${keyImages.length} page${keyImages.length > 1 ? 's' : ''})! Now upload student screenshots.`);
+            } catch (err) {
+                showToast('Could not read the Answer Key file. Please try an image or PDF.', true);
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        function readFileAsDataURL(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function saveApiKey() {
+            const val = document.getElementById('apiKeyInput').value.trim();
+            savedApiKey = val;
+            if (val) {
+                localStorage.setItem('snapgrade_gemini_key', val);
+                showToast('Gemini API key saved!');
+            } else {
+                localStorage.removeItem('snapgrade_gemini_key');
+                showToast('API key cleared.');
+            }
+            toggleModal('apiModal');
+        }
+
+        // --- Load Multiple Student Screenshots (or PDF pages) & Auto-Grade Immediately ---
+        async function handleScreenshotsUpload(event) {
+            const files = Array.from(event.target.files || []);
+            if (files.length === 0) return;
+
+            try {
+                showToast(`Loading ${files.length} screenshot${files.length > 1 ? 's' : ''}...`);
+                const loadedPages = [];
+
+                for (const file of files) {
+                    if (file.type === 'application/pdf') {
+                        const arrayBuffer = await file.arrayBuffer();
+                        const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+                        for (let i = 1; i <= pdf.numPages; i++) {
+                            const page = await pdf.getPage(i);
+                            const viewport = page.getViewport({ scale: 2.0 });
+                            const canvas = document.createElement('canvas');
+                            const ctx = canvas.getContext('2d');
+                            canvas.width = viewport.width;
+                            canvas.height = viewport.height;
+                            await page.render({ canvasContext: ctx, viewport }).promise;
+                            loadedPages.push({
+                                id: 'p_' + Date.now() + '_' + loadedPages.length,
+                                pageLabel: `Page ${loadedPages.length + 1} (${file.name})`,
+                                imageDataUrl: canvas.toDataURL('image/jpeg', 0.92),
+                                marks: [],
+                                obtainedMarks: 0,
+                                totalMarks: 0
+                            });
+                        }
+                    } else if (file.type.startsWith('image/')) {
+                        const dataUrl = await readFileAsDataURL(file);
+                        loadedPages.push({
+                            id: 'p_' + Date.now() + '_' + loadedPages.length,
+                            pageLabel: `Page ${loadedPages.length + 1} (${file.name})`,
+                            imageDataUrl: dataUrl,
+                            marks: [],
+                            obtainedMarks: 0,
+                            totalMarks: 0
+                        });
+                    }
+                }
+
+                studentPages = loadedPages;
+                openWorkspaceAndRender();
+                await runAIAutoGradeAllPages();
+            } catch (err) {
+                showToast('Could not load one or more screenshots. Please try again.', true);
+            } finally {
+                event.target.value = '';
+            }
+        }
+
+        // --- Generate Realistic Sample Attempted Paper for Testing ---
+        async function loadDemoStudentPaper() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 900;
+            canvas.height = 1160;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = '#fdfdfd';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#111827';
+            ctx.font = 'bold 28px Georgia, serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('GHS PARMOLI SWABI — UNIT TEST', 450, 70);
+
+            ctx.font = 'bold 18px sans-serif';
+            ctx.fillText('General Science & English | Class VIII | Total Marks: 10', 450, 105);
+
+            ctx.textAlign = 'left';
+            ctx.font = 'bold 18px sans-serif';
+            ctx.fillText('Student Name:  Muhammad Talha', 60, 152);
+            ctx.fillText('Roll No:  14', 660, 152);
+
+            ctx.strokeStyle = '#111827';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(60, 175);
+            ctx.lineTo(840, 175);
+            ctx.stroke();
+
+            const items = [
+                { q: '1. The gas essential for respiration is:   (a) Nitrogen   (b) Oxygen   (c) CO2', ans: 'Student circled: (b) Oxygen', y: 240 },
+                { q: '2. Plural of the word "Child" is:  _______________________', ans: 'childs', y: 360 },
+                { q: '3. Plants prepare their food by:  _______________________', ans: 'Photosynthesis', y: 480 },
+                { q: '4. Define Habitat in one sentence.', ans: 'Ans: The natural home where an organism lives and grows is called habitat.', y: 610 },
+                { q: '5. Write the past tense of "Go" and "Write".', ans: 'Ans: Went and Written', y: 780 }
+            ];
+
+            items.forEach(item => {
+                ctx.fillStyle = '#111827';
+                ctx.font = 'bold 20px sans-serif';
+                ctx.fillText(item.q, 60, item.y);
+
+                ctx.fillStyle = '#1e3a8a';
+                ctx.font = 'italic 23px Georgia, serif';
+                ctx.fillText(item.ans, 95, item.y + 44);
+            });
+
+            if (!answerKeyState.text.trim() && answerKeyState.images.length === 0) {
+                answerKeyState.text = 'Q1: (b) Oxygen (2 marks)\nQ2: children (2 marks)\nQ3: Photosynthesis (2 marks)\nQ4: Natural home where an organism lives (2 marks)\nQ5: went, wrote (2 marks)';
+                answerKeyState.name = 'Sample Test Answer Key';
+                updateAnswerKeyUI();
+            }
+
+            studentPages = [{
+                id: 'demo_page_1',
+                pageLabel: 'Page 1 (Sample Attempted Sheet)',
+                imageDataUrl: canvas.toDataURL('image/jpeg', 0.92),
+                marks: [],
+                obtainedMarks: 0,
+                totalMarks: 10
+            }];
+
+            openWorkspaceAndRender();
+            await runAIAutoGradeAllPages();
+        }
+
+        function toggleModal(id) {
+            const el = document.getElementById(id);
+            if (id === 'apiModal') {
+                document.getElementById('apiKeyInput').value = savedApiKey;
+            } else if (id === 'keyTextModal') {
+                document.getElementById('answerKeyTextarea').value = answerKeyState.text;
+            }
+            el.classList.toggle('hidden');
+        }
+
+        function openWorkspaceAndRender() {
+            document.getElementById('welcomeCard').classList.add('hidden');
+            document.getElementById('graderWorkspace').classList.remove('hidden');
+            document.getElementById('exportBtn').classList.remove('hidden');
+            document.getElementById('headerSubtitle').textContent = `${studentPages.length} Screenshot${studentPages.length > 1 ? 's' : ''} Loaded`;
+            renderAllPages();
+        }
+
+        // --- Render All Pages with AI-Generated Red-Pen Marks ---
+        function renderAllPages() {
+            const container = document.getElementById('pagesListContainer');
+            container.innerHTML = '';
+
+            let sumObtained = 0;
+            let sumTotal = 0;
+
+            studentPages.forEach((pageObj, pageIdx) => {
+                sumObtained += Number(pageObj.obtainedMarks || 0);
+                sumTotal += Number(pageObj.totalMarks || 0);
+
+                const wrapper = document.createElement('div');
+                wrapper.className = 'space-y-1.5';
+
+                const headerStrip = document.createElement('div');
+                headerStrip.className = 'flex items-center justify-between px-1 text-xs';
+                headerStrip.innerHTML = `
+                    <span class="font-bold text-slate-300">${pageObj.pageLabel}</span>
+                    <div class="flex items-center gap-2">
+                        <span class="font-bold text-red-400">Page Score: ${pageObj.obtainedMarks} / ${pageObj.totalMarks}</span>
+                        <button onclick="exportSinglePageScreenshot(${pageIdx})" class="px-2 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-emerald-300 font-semibold rounded cursor-pointer">
+                            Save Page ${pageIdx + 1}
+                        </button>
+                    </div>
+                `;
+                wrapper.appendChild(headerStrip);
+
+                const stage = document.createElement('div');
+                stage.className = 'paper-stage';
+
+                const img = document.createElement('img');
+                img.src = pageObj.imageDataUrl;
+                img.className = 'scanned-image';
+                img.alt = pageObj.pageLabel;
+                stage.appendChild(img);
+
+                (pageObj.marks || []).forEach(mark => {
+                    const el = document.createElement('div');
+                    el.className = 'grade-mark';
+                    el.style.left = `${mark.xPct}%`;
+                    el.style.top = `${mark.yPct}%`;
+
+                    if (mark.type === 'tick') {
+                        el.innerHTML = `<svg width="32" height="32" viewBox="0 0 36 36"><path d="M6 19 L14 27 L31 8" fill="none" stroke="#dc2626" stroke-width="3.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+                    } else if (mark.type === 'cross') {
+                        el.innerHTML = `<svg width="28" height="28" viewBox="0 0 32 32"><path d="M7 7 L25 25 M25 7 L7 25" fill="none" stroke="#dc2626" stroke-width="3.6" stroke-linecap="round"/></svg>`;
+                    } else if (mark.type === 'score') {
+                        el.innerHTML = `<div class="score-stamp teacher-ink"><div class="text-[10px] font-bold uppercase tracking-wider">Marks</div><div class="text-lg font-bold">${mark.text}</div></div>`;
+                    } else {
+                        el.innerHTML = `<span class="teacher-ink text-sm sm:text-base font-bold px-1.5 py-0.5 bg-white/85 border border-red-200 rounded shadow-xs">${mark.text}</span>`;
+                    }
+
+                    stage.appendChild(el);
+                });
+
+                wrapper.appendChild(stage);
+                container.appendChild(wrapper);
+            });
+
+            document.getElementById('totalScoreDisplay').textContent = `${sumObtained} / ${sumTotal}`;
+            document.getElementById('pageCountBadge').textContent = `(${studentPages.length} page${studentPages.length > 1 ? 's' : ''})`;
+        }
+
+        // --- High-Precision AI Auto-Grade Across All Uploaded Screenshots ---
+        async function runAIAutoGradeAllPages() {
+            if (studentPages.length === 0) return;
+
+            const spinner = document.getElementById('aiSpinner');
+            const btn = document.getElementById('aiGradeBtn');
+            const btnLabel = document.getElementById('aiGradeBtnLabel');
+            spinner.classList.remove('hidden');
+            btn.disabled = true;
+
+            try {
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${savedApiKey}`;
+
+                for (let idx = 0; idx < studentPages.length; idx++) {
+                    btnLabel.textContent = `Tallying Page ${idx + 1}/${studentPages.length}...`;
+                    const pageObj = studentPages[idx];
+                    const studentBase64 = pageObj.imageDataUrl.split(',')[1];
+
+                    const parts = [];
+                    let instructionText = `You are a meticulous, zero-error school exam grader checking Page ${idx + 1} of ${studentPages.length} of a student's attempted test sheet in red pen.
+
+CRITICAL VISUAL INSPECTION RULES FOR MCQs & BUBBLES:
+1. Look closely at EVERY option circle/bubble (a, b, c, d) for each question on the student's paper.
+2. Identify which specific option bubble is DARKENED / FILLED / SHADED / TICKED / CIRCLED by the student's pen. Do NOT confuse a lightly printed letter with a filled bubble—look for dark blue/black ink filling the small circle next to a), b), c), or d).
+3. Compare the student's chosen option for each question STRICTLY against the OFFICIAL ANSWER KEY provided below.
+4. Double-check every single question one by one (e.g. Q1 through Q25, True/False, Blanks, Short Answers) before deciding if it is correct or wrong!`;
+
+                    if (answerKeyState.images.length > 0 || answerKeyState.text.trim()) {
+                        instructionText += "\n\nOFFICIAL ANSWER KEY PROVIDED BY TEACHER:";
+                        if (answerKeyState.text.trim()) {
+                            instructionText += `\n${answerKeyState.text}\n`;
+                        }
+                        if (answerKeyState.images.length > 0) {
+                            instructionText += "\nThe first image(s) attached are the OFFICIAL ANSWER KEY. The LAST image attached is the STUDENT'S ATTEMPTED PAGE to grade.\n";
+                            answerKeyState.images.forEach((imgUrl) => {
+                                parts.push({
+                                    inlineData: { mimeType: "image/jpeg", data: imgUrl.split(',')[1] }
+                                });
+                            });
+                        }
+                    } else {
+                        instructionText += "\nVerify each question carefully using standard curriculum knowledge.";
+                    }
+
+                    instructionText += `
+OUTPUT & COORDINATE RULES (0-1000 scale on the STUDENT'S image):
+- For every question on this page, output an item in 'evaluations' with questionNumber, studentChoice, correctAnswer, isCorrect (boolean), marksAwarded, maxMarks, markX (0-1000 horizontal center right next to the question number or student's answer), and markY (0-1000 vertical center aligned with that question).
+- If isCorrect is false, also provide a concise correctionNote (e.g., "Ans: a) producers" or "Ans: a) Increase") so the student sees the right answer in red pen.
+- Compute accurate obtainedMarks and totalMarks for this page.`;
+
+                    parts.unshift({ text: instructionText });
+                    parts.push({
+                        inlineData: { mimeType: "image/jpeg", data: studentBase64 }
+                    });
+
+                    const payload = {
+                        contents: [{
+                            role: "user",
+                            parts: parts
+                        }],
+                        generationConfig: {
+                            temperature: 0.1,
+                            responseMimeType: "application/json",
+                            responseSchema: {
+                                type: "OBJECT",
+                                properties: {
+                                    obtainedMarks: { type: "NUMBER" },
+                                    totalMarks: { type: "NUMBER" },
+                                    evaluations: {
+                                        type: "ARRAY",
+                                        items: {
+                                            type: "OBJECT",
+                                            properties: {
+                                                questionNumber: { type: "STRING" },
+                                                studentChoice: { type: "STRING" },
+                                                correctAnswer: { type: "STRING" },
+                                                isCorrect: { type: "BOOLEAN" },
+                                                marksAwarded: { type: "NUMBER" },
+                                                maxMarks: { type: "NUMBER" },
+                                                markX: { type: "NUMBER" },
+                                                markY: { type: "NUMBER" },
+                                                correctionNote: { type: "STRING" }
+                                            },
+                                            required: ["questionNumber", "studentChoice", "correctAnswer", "isCorrect", "marksAwarded", "maxMarks", "markX", "markY"]
+                                        }
+                                    }
+                                },
+                                required: ["obtainedMarks", "totalMarks", "evaluations"]
+                            }
+                        }
+                    };
+
+                    const res = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!res.ok) {
+                        throw new Error(`API ${res.status}`);
+                    }
+
+                    const data = await res.json();
+                    const parsed = JSON.parse(data.candidates[0].content.parts[0].text);
+
+                    const pageMarks = [];
+                    (parsed.evaluations || []).forEach((ev, i) => {
+                        const xPct = Math.max(3, Math.min(96, (ev.markX / 1000) * 100));
+                        const yPct = Math.max(3, Math.min(97, (ev.markY / 1000) * 100));
+
+                        pageMarks.push({
+                            id: `ev_${idx}_${i}`,
+                            type: ev.isCorrect ? 'tick' : 'cross',
+                            xPct,
+                            yPct,
+                            text: ''
+                        });
+
+                        if (!ev.isCorrect && ev.correctionNote) {
+                            pageMarks.push({
+                                id: `corr_${idx}_${i}`,
+                                type: 'text',
+                                xPct: Math.min(90, xPct + 14),
+                                yPct,
+                                text: ev.correctionNote
+                            });
+                        }
+                    });
+
+                    const obtained = parsed.obtainedMarks ?? 0;
+                    const total = parsed.totalMarks ?? 0;
+
+                    pageMarks.push({
+                        id: `score_${idx}`,
+                        type: 'score',
+                        xPct: 83,
+                        yPct: 11,
+                        text: `${obtained} / ${total}`
+                    });
+
+                    pageObj.marks = pageMarks;
+                    pageObj.obtainedMarks = obtained;
+                    pageObj.totalMarks = total;
+                    renderAllPages();
+                }
+
+                showToast(
+                    (answerKeyState.images.length > 0 || answerKeyState.text.trim())
+                        ? `All ${studentPages.length} screenshot(s) tallied against your Answer Key!`
+                        : `All ${studentPages.length} screenshot(s) graded automatically!`
+                );
+            } catch (err) {
+                showToast('AI Auto-Tally requires a valid Gemini API Key (tap the key icon in the top bar).', true);
+            } finally {
+                spinner.classList.add('hidden');
+                btn.disabled = false;
+                btnLabel.textContent = '✨ Re-Tally with AI';
+            }
+        }
+
+        // --- Render Single Page Canvas with Red-Pen Annotations ---
+        function compositePageToCanvas(pageObj) {
+            return new Promise((resolve) => {
+                const baseImg = new Image();
+                baseImg.onload = () => {
+                    const canvas = document.createElement('canvas');
+                    canvas.width = baseImg.naturalWidth;
+                    canvas.height = baseImg.naturalHeight;
+                    const ctx = canvas.getContext('2d');
+
+                    ctx.drawImage(baseImg, 0, 0, canvas.width, canvas.height);
+                    const scale = canvas.width / 680;
+
+                    (pageObj.marks || []).forEach(mark => {
+                        const cx = (mark.xPct / 100) * canvas.width;
+                        const cy = (mark.yPct / 100) * canvas.height;
+
+                        ctx.save();
+                        ctx.strokeStyle = '#dc2626';
+                        ctx.fillStyle = '#dc2626';
+                        ctx.lineCap = 'round';
+                        ctx.lineJoin = 'round';
+
+                        if (mark.type === 'tick') {
+                            ctx.lineWidth = 4.2 * scale;
+                            ctx.beginPath();
+                            ctx.moveTo(cx - 12 * scale, cy + 1 * scale);
+                            ctx.lineTo(cx - 4 * scale, cy + 9 * scale);
+                            ctx.lineTo(cx + 14 * scale, cy - 11 * scale);
+                            ctx.stroke();
+                        } else if (mark.type === 'cross') {
+                            ctx.lineWidth = 4 * scale;
+                            ctx.beginPath();
+                            ctx.moveTo(cx - 10 * scale, cy - 10 * scale);
+                            ctx.lineTo(cx + 10 * scale, cy + 10 * scale);
+                            ctx.moveTo(cx + 10 * scale, cy - 10 * scale);
+                            ctx.lineTo(cx - 10 * scale, cy + 10 * scale);
+                            ctx.stroke();
+                        } else if (mark.type === 'score') {
+                            ctx.translate(cx, cy);
+                            ctx.rotate(-0.12);
+                            ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+                            ctx.beginPath();
+                            ctx.ellipse(0, 0, 44 * scale, 26 * scale, 0, 0, Math.PI * 2);
+                            ctx.fill();
+                            ctx.lineWidth = 3.5 * scale;
+                            ctx.stroke();
+
+                            ctx.fillStyle = '#dc2626';
+                            ctx.textAlign = 'center';
+                            ctx.font = `bold ${Math.round(11 * scale)}px Inter, sans-serif`;
+                            ctx.fillText('MARKS', 0, -6 * scale);
+                            ctx.font = `bold ${Math.round(19 * scale)}px Kalam, cursive`;
+                            ctx.fillText(mark.text, 0, 14 * scale);
+                        } else if (mark.type === 'text') {
+                            ctx.font = `bold ${Math.round(16 * scale)}px Kalam, cursive`;
+                            ctx.textAlign = 'center';
+                            ctx.textBaseline = 'middle';
+                            const metrics = ctx.measureText(mark.text);
+                            const padX = 5 * scale;
+                            const boxH = 20 * scale;
+                            ctx.fillStyle = 'rgba(255, 255, 255, 0.86)';
+                            ctx.fillRect(cx - metrics.width / 2 - padX, cy - boxH / 2, metrics.width + padX * 2, boxH);
+                            ctx.fillStyle = '#dc2626';
+                            ctx.fillText(mark.text, cx, cy);
+                        }
+                        ctx.restore();
+                    });
+
+                    canvas.toBlob(blob => {
+                        resolve({
+                            dataUrl: canvas.toDataURL('image/png'),
+                            blob
+                        });
+                    }, 'image/png');
+                };
+                baseImg.src = pageObj.imageDataUrl;
+            });
+        }
+
+        async function exportSinglePageScreenshot(pageIdx) {
+            const pageObj = studentPages[pageIdx];
+            if (!pageObj) return;
+            const rendered = await compositePageToCanvas(pageObj);
+            renderedExportFiles = [{
+                name: `Graded_Page_${pageIdx + 1}.png`,
+                dataUrl: rendered.dataUrl,
+                blob: rendered.blob
+            }];
+            showExportModal(`Graded Page ${pageIdx + 1} Ready`);
+        }
+
+        async function exportAllGradedScreenshots() {
+            if (studentPages.length === 0) return;
+            renderedExportFiles = [];
+            for (let i = 0; i < studentPages.length; i++) {
+                const rendered = await compositePageToCanvas(studentPages[i]);
+                renderedExportFiles.push({
+                    name: `Graded_Page_${i + 1}.png`,
+                    dataUrl: rendered.dataUrl,
+                    blob: rendered.blob
+                });
+            }
+            showExportModal(`${renderedExportFiles.length} Graded Screenshot${renderedExportFiles.length > 1 ? 's' : ''} Ready`);
+        }
+
+        function showExportModal(titleText) {
+            document.getElementById('modalScreenshotTitle').textContent = titleText;
+            const gallery = document.getElementById('modalPreviewGallery');
+            gallery.innerHTML = '';
+            renderedExportFiles.forEach((f, i) => {
+                const img = document.createElement('img');
+                img.src = f.dataUrl;
+                img.alt = `Graded Page ${i + 1}`;
+                img.className = 'w-full h-auto rounded-lg block';
+                gallery.appendChild(img);
+            });
+            toggleModal('screenshotModal');
+        }
+
+        function downloadAllRenderedImages() {
+            renderedExportFiles.forEach((f, idx) => {
+                setTimeout(() => {
+                    const a = document.createElement('a');
+                    a.href = f.dataUrl;
+                    a.download = f.name;
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }, idx * 250);
+            });
+            showToast(`Saved ${renderedExportFiles.length} graded image${renderedExportFiles.length > 1 ? 's' : ''} to your device!`);
+        }
+
+        // --- Native Android Share Sheet Integration ---
+        async function shareScreenshotsNative() {
+            if (renderedExportFiles.length === 0) return;
+            const files = renderedExportFiles.map(f => new File([f.blob], f.name, { type: 'image/png' }));
+
+            if (navigator.canShare && navigator.canShare({ files })) {
+                try {
+                    await navigator.share({
+                        title: 'Graded Student Test Sheets',
+                        text: `Graded test sheets (${files.length} page${files.length > 1 ? 's' : ''})`,
+                        files
+                    });
+                } catch (err) {
+                    // User cancelled share sheet
+                }
+            } else {
+                showToast('Tap "Save All to Device" to download the graded screenshots on this browser.', false);
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,1960 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GHS PARMOLI Swabi — A4 Exam & Worksheet Generator</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter + Noto Nastaliq Urdu + Amiri for RTL/Urdu/Arabic support -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700;800&family=Noto+Nastaliq+Urdu:wght@400;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --a4-width: 210mm;
+      --a4-height: 297mm;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #e2e8f0;
+      color: #0f172a;
+      margin: 0;
+      padding: 0;
+    }
+
+    /* RTL Typography for Urdu, Pashto, Arabic */
+    .rtl-mode {
+      direction: rtl;
+      text-align: right;
+      font-family: 'Noto Nastaliq Urdu', 'Amiri', 'Inter', serif;
+    }
+
+    .rtl-mode .omr-row {
+      direction: rtl;
+    }
+
+    .rtl-mode .mcq-grid {
+      direction: rtl;
+    }
+
+    /* A4 Sheet Exact Dimensions */
+    .a4-page {
+      width: 210mm;
+      height: 297mm;
+      padding: 8.5mm 11mm 8mm 11mm;
+      margin: 18px auto;
+      background: #ffffff;
+      box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      page-break-after: always;
+      break-after: page;
+    }
+
+    .a4-page:last-of-type {
+      page-break-after: auto;
+      break-after: auto;
+    }
+
+    /* Subtle Diagonal School Watermark */
+    .watermark {
+      position: absolute;
+      top: 52%;
+      left: 50%;
+      transform: translate(-50%, -50%) rotate(-32deg);
+      font-size: 46pt;
+      font-weight: 800;
+      color: rgba(15, 23, 42, 0.035);
+      pointer-events: none;
+      white-space: nowrap;
+      user-select: none;
+      z-index: 0;
+      letter-spacing: 3px;
+    }
+
+    .page-inner {
+      position: relative;
+      z-index: 1;
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Universal OMR Bubble Styling (A, B, C, D across all mediums) */
+    .omr-bubble {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 12.5px;
+      height: 12.5px;
+      border: 1.25px solid #1e293b;
+      border-radius: 50%;
+      font-family: 'Inter', sans-serif;
+      direction: ltr;
+      font-size: 7.5px;
+      font-weight: 700;
+      line-height: 1;
+      margin-top: 1px;
+      margin-right: 4px;
+      flex-shrink: 0;
+      color: #0f172a;
+      background: #fff;
+      text-transform: uppercase;
+    }
+
+    .rtl-mode .omr-bubble {
+      margin-right: 0;
+      margin-left: 5px;
+      margin-top: 2px;
+      font-family: 'Inter', sans-serif;
+      direction: ltr;
+    }
+
+    .omr-bubble.correct-highlight {
+      background-color: #16a34a;
+      border-color: #15803d;
+      color: #ffffff;
+    }
+
+    /* Ruled Answer Lines */
+    .answer-line {
+      width: 100%;
+      height: 7.4mm;
+      border-bottom: 1px solid #94a3b8;
+      display: block;
+    }
+
+    /* Editable fields visual cue on screen */
+    [contenteditable="true"]:hover {
+      outline: 1px dashed #3b82f6;
+      background-color: rgba(59, 130, 246, 0.04);
+      border-radius: 2px;
+    }
+
+    [contenteditable="true"]:focus {
+      outline: 1.5px solid #2563eb;
+      background-color: rgba(239, 246, 255, 0.7);
+      border-radius: 2px;
+    }
+
+    /* Custom Scrollbar for Sidebar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+
+    /* Print Media Rules: Hide UI, Keep Strict 4 Pages of A4 */
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+
+      html, body {
+        background: #ffffff !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 210mm;
+      }
+
+      .no-print {
+        display: none !important;
+      }
+
+      #preview-wrapper {
+        padding: 0 !important;
+        margin: 0 !important;
+        background: #ffffff !important;
+        width: 100% !important;
+        overflow: visible !important;
+      }
+
+      .a4-page {
+        margin: 0 !important;
+        box-shadow: none !important;
+        border: none !important;
+        width: 210mm !important;
+        height: 297mm !important;
+        page-break-after: always !important;
+        break-after: page !important;
+      }
+
+      .a4-page:last-of-type {
+        page-break-after: auto !important;
+        break-after: auto !important;
+      }
+
+      [contenteditable="true"]:hover,
+      [contenteditable="true"]:focus {
+        outline: none !important;
+        background-color: transparent !important;
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+  <!-- LEFT CONTROL PANEL (Hidden during Print) -->
+  <aside class="no-print w-full lg:w-[410px] xl:w-[440px] bg-slate-900 text-slate-100 flex-shrink-0 lg:h-screen lg:sticky lg:top-0 overflow-y-auto border-r border-slate-800 shadow-2xl z-20">
+    <div class="p-5 space-y-5">
+      <!-- App Title Header -->
+      <div class="flex items-center justify-between border-b border-slate-800 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-base font-bold tracking-tight text-white">A4 Exam Paper Studio</h1>
+            <p class="text-xs text-slate-400">Textbook Screenshot → 4-Page OMR Test</p>
+          </div>
+        </div>
+        <span class="px-2.5 py-1 text-[11px] font-semibold rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          4 Pages A4
+        </span>
+      </div>
+
+      <!-- Status / Toast Banner -->
+      <div id="status-banner" class="hidden rounded-xl p-3 text-xs font-medium border"></div>
+
+      <!-- Optional Standalone API Key Box (Auto-expands on 403 or if running outside Canvas) -->
+      <section id="api-key-section" class="bg-slate-800/70 rounded-xl p-3.5 border border-slate-700/80 space-y-2">
+        <div class="flex items-center justify-between">
+          <button type="button" id="btn-toggle-apikey" class="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-400 hover:text-amber-300 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z" />
+            </svg>
+            <span>API Key (Optional / Standalone)</span>
+          </button>
+          <span id="apikey-status-badge" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-400 border border-slate-700">Auto (Canvas)</span>
+        </div>
+        <div id="api-key-drawer" class="hidden space-y-1.5 pt-1">
+          <p class="text-[11px] text-slate-400 leading-relaxed">
+            Leave blank inside Canvas. If running this exported HTML file locally or seeing a <strong>403 Permission Denied</strong> error, paste your Google AI Studio Gemini API key below:
+          </p>
+          <div class="flex gap-1.5">
+            <input id="inp-api-key" type="password" placeholder="AIzaSy..." class="flex-1 bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500" />
+            <button type="button" id="btn-clear-apikey" class="px-2.5 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-[11px] text-slate-200 font-medium cursor-pointer">Clear</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 1: Textbook Screenshots Upload -->
+      <section class="bg-slate-800/70 rounded-xl p-4 border border-slate-700/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">1. Textbook Page Screenshots</h2>
+          <div class="flex items-center gap-2">
+            <span id="image-count-badge" class="text-[11px] text-slate-400">0 images</span>
+            <button type="button" id="btn-clear-images" class="hidden text-[10px] px-2 py-0.5 rounded bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 cursor-pointer">Clear All</button>
+          </div>
+        </div>
+
+        <label for="screenshot-input" class="flex flex-col items-center justify-center w-full h-28 border-2 border-dashed border-slate-600 hover:border-emerald-400 rounded-xl cursor-pointer bg-slate-900/60 hover:bg-slate-900 transition p-3 text-center">
+          <svg class="w-7 h-7 text-emerald-400 mb-1.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z" />
+          </svg>
+          <span class="text-xs font-semibold text-slate-200">Upload Textbook Screenshots</span>
+          <span class="text-[11px] text-slate-400 mt-0.5">Auto-optimizes up to 20+ pages (English, Urdu, Pashto, Arabic)</span>
+          <input id="screenshot-input" type="file" accept="image/*" multiple class="hidden" />
+        </label>
+
+        <!-- Image Thumbnails Preview List -->
+        <div id="image-preview-list" class="grid grid-cols-3 gap-2 max-h-64 overflow-y-auto pr-0.5 empty:hidden"></div>
+      </section>
+
+      <!-- Step 2: School & Exam Header Metadata -->
+      <section class="bg-slate-800/70 rounded-xl p-4 border border-slate-700/80 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">2. School & Paper Header</h2>
+          <select id="language-override" class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-emerald-500">
+            <option value="auto">Medium: Auto-Detect</option>
+            <option value="English">Medium: English (LTR)</option>
+            <option value="Urdu">Medium: اردو / Urdu (RTL)</option>
+            <option value="Pashto">Medium: پښتو / Pashto (RTL)</option>
+            <option value="Arabic">Medium: العربية / Arabic (RTL)</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-1 gap-2.5">
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">School / Institution Name</label>
+            <input id="inp-school" type="text" value="GHS PARMOLI Swabi" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Grade / Class</label>
+              <input id="inp-grade" type="text" value="Grade VIII" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Subject</label>
+              <input id="inp-subject" type="text" value="General Science" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] text-slate-400 mb-1">Unit / Chapter Title</label>
+            <input id="inp-unit" type="text" value="Unit 2: Human Nervous System" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Time Allowed</label>
+              <input id="inp-time" type="text" value="1 Hour 30 Mins" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Total Marks</label>
+              <input id="inp-marks" type="text" value="50" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Step 3: Question Structure & Source Mode -->
+      <section class="bg-slate-800/70 rounded-xl p-4 border border-slate-700/80 space-y-3">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-emerald-400">3. Question Pattern & Source</h2>
+
+        <!-- Question Source Selector -->
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Question Source Mode</label>
+          <select id="inp-source-mode" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-xs text-white focus:outline-none focus:border-emerald-500">
+            <option value="slo">SLO-Based Conceptual Questions (Analytical & Application)</option>
+            <option value="exercise">Textbook Exercise Questions (From End-of-Unit Exercises)</option>
+            <option value="mixed" selected>Mixed (SLO-Based + Textbook Exercise Questions)</option>
+          </select>
+        </div>
+
+        <!-- Number of MCQs, Short, Long Questions -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="bg-slate-900/90 p-2.5 rounded-lg border border-slate-700">
+            <label class="block text-[11px] text-slate-400 mb-1">MCQs (Pg 1)</label>
+            <input id="inp-mcq-count" type="number" min="5" max="30" value="20" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-sm font-bold text-emerald-400 text-center focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div class="bg-slate-900/90 p-2.5 rounded-lg border border-slate-700">
+            <label class="block text-[11px] text-slate-400 mb-1">Short Qs</label>
+            <input id="inp-short-count" type="number" min="1" max="12" value="6" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-sm font-bold text-sky-400 text-center focus:outline-none focus:border-sky-500" />
+          </div>
+          <div class="bg-slate-900/90 p-2.5 rounded-lg border border-slate-700">
+            <label class="block text-[11px] text-slate-400 mb-1">Long Qs</label>
+            <input id="inp-long-count" type="number" min="1" max="6" value="3" class="w-full bg-slate-800 border border-slate-600 rounded px-2 py-1 text-sm font-bold text-amber-400 text-center focus:outline-none focus:border-amber-500" />
+          </div>
+        </div>
+
+        <!-- Answer Space Line Controls -->
+        <div class="space-y-2 pt-1 border-t border-slate-700/70">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>Ruled Lines per Short Question</span>
+              <span id="short-lines-val" class="font-bold text-sky-400">4 lines</span>
+            </div>
+            <input id="inp-short-lines" type="range" min="2" max="8" value="4" class="w-full accent-sky-400 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>Ruled Lines per Long Question</span>
+              <span id="long-lines-val" class="font-bold text-amber-400">11 lines</span>
+            </div>
+            <input id="inp-long-lines" type="range" min="5" max="18" value="11" class="w-full accent-amber-400 cursor-pointer" />
+          </div>
+        </div>
+
+        <!-- Toggles: Answer Key & Watermark -->
+        <div class="flex items-center justify-between pt-2 border-t border-slate-700/70 text-xs">
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input id="toggle-answer-key" type="checkbox" class="rounded bg-slate-900 border-slate-600 text-emerald-500 focus:ring-0" />
+            <span class="text-slate-300">Highlight OMR Key</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input id="toggle-watermark" type="checkbox" checked class="rounded bg-slate-900 border-slate-600 text-emerald-500 focus:ring-0" />
+            <span class="text-slate-300">School Watermark</span>
+          </label>
+        </div>
+      </section>
+
+      <!-- Action Buttons -->
+      <div class="space-y-2.5 pt-1">
+        <button id="btn-generate" class="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-sm shadow-lg shadow-emerald-900/40 transition flex items-center justify-center gap-2 cursor-pointer">
+          <svg id="gen-icon" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
+          </svg>
+          <span id="btn-generate-text">Generate Test Paper from Screenshots</span>
+        </button>
+
+        <!-- Primary Print / Save PDF Button -->
+        <button id="btn-print" class="w-full py-2.5 px-3 rounded-xl bg-sky-600 hover:bg-sky-500 active:bg-sky-700 text-white font-semibold text-xs shadow transition flex items-center justify-center gap-1.5 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+          </svg>
+          <span>Print / Save 4-Pg PDF</span>
+        </button>
+
+        <!-- Secondary File Exports: Export .DOC & Export .HTML -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="btn-download-doc" class="py-2.5 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold text-xs shadow transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            <span>Export .DOC</span>
+          </button>
+
+          <button id="btn-download-html" class="py-2.5 px-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-slate-100 font-semibold text-xs border border-slate-600 transition flex items-center justify-center gap-1.5 cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            <span>Export .HTML</span>
+          </button>
+        </div>
+
+        <p class="text-[11px] text-slate-400 text-center">
+          Tip: Click any text directly on the A4 sheets to edit before printing or exporting.
+        </p>
+      </div>
+    </div>
+  </aside>
+
+  <!-- RIGHT WORKSPACE: 4-PAGE A4 LIVE PREVIEW -->
+  <main id="preview-wrapper" class="flex-1 overflow-x-auto py-4 px-2 sm:px-6 bg-slate-300/80">
+    <!-- Top Floating Info Bar (Hidden on Print) -->
+    <div class="no-print max-w-[210mm] mx-auto mb-3 bg-white/90 backdrop-blur rounded-xl px-4 py-2.5 shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
+      <div class="flex items-center gap-2">
+        <span class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        <span><strong>Strict 4-Page A4 Layout</strong> (210mm × 297mm)</span>
+        <span class="text-slate-300">|</span>
+        <span id="detected-lang-label" class="font-semibold text-slate-800">Medium: English</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button id="btn-load-sample-en" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition cursor-pointer">Sample: English</button>
+        <button id="btn-load-sample-ur" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition cursor-pointer">نمونہ: اردو</button>
+      </div>
+    </div>
+
+    <!-- Container where the 4 A4 pages are rendered -->
+    <div id="a4-pages-container"></div>
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. APPLICATION STATE & SAMPLE DATASETS
+    // =========================================================================
+    const state = {
+      images: [], // { id, name, mimeType, base64, thumbDataUrl, sizeKB }
+      customApiKey: localStorage.getItem('ghs_parmoli_gemini_api_key') || '',
+      language: 'English',
+      isRTL: false,
+      schoolName: 'GHS PARMOLI Swabi',
+      grade: 'Grade VIII',
+      subject: 'General Science',
+      unit: 'Unit 2: Human Nervous System',
+      timeAllowed: '1 Hour 30 Mins',
+      totalMarks: '50',
+      mcqMarks: 20,
+      shortMarks: 18,
+      longMarks: 12,
+      shortLines: 4,
+      longLines: 11,
+      showAnswerKey: false,
+      showWatermark: true,
+      paperData: null
+    };
+
+    // Pre-loaded Sample Test (Matches GHS PARMOLI Swabi Grade VIII Worksheet Style)
+    const SAMPLE_ENGLISH_DATA = {
+      detectedLanguage: 'English',
+      isRTL: false,
+      mcqSectionTitle: 'Q.1 Choose the correct option.',
+      shortSectionTitle: 'Q.2 Answer the following short questions.',
+      longSectionTitle: 'Q.3 Answer the following detailed / long questions.',
+      mcqs: [
+        { q: 'The basic structural and functional unit of the nervous system is the:', options: ['nerve', 'neuron', 'brain', 'spinal cord'], answerIndex: 1 },
+        { q: 'The central nervous system (CNS) consists of:', options: ['brain and nerves', 'brain and spinal cord', 'cranial and spinal nerves', 'spinal cord and nerves'], answerIndex: 1 },
+        { q: 'Neuron fibres which carry nerve impulses toward the cell body are:', options: ['axons', 'dendrites', 'axon terminals', 'myelin sheaths'], answerIndex: 1 },
+        { q: 'An axon transmits nerve impulses:', options: ['toward the cell body', 'away from the cell body', 'only to the brain', 'only to the muscles'], answerIndex: 1 },
+        { q: 'Neurons that carry impulses from receptors to the CNS are:', options: ['motor neurons', 'interneurons', 'sensory neurons', 'cranial neurons'], answerIndex: 2 },
+        { q: 'The number of pairs of cranial nerves in humans is:', options: ['12', '31', '10', '21'], answerIndex: 0 },
+        { q: 'The number of pairs of spinal nerves in humans is:', options: ['12', '21', '13', '31'], answerIndex: 3 },
+        { q: 'The largest part of the human brain is the:', options: ['cerebellum', 'thalamus', 'cerebrum', 'brain stem'], answerIndex: 2 },
+        { q: 'Which part of the brain regulates body temperature, appetite and water balance?', options: ['Thalamus', 'Hypothalamus', 'Pons', 'Midbrain'], answerIndex: 1 },
+        { q: 'Which part acts as a bridge between the cerebellum and other parts of the brain?', options: ['Pons', 'Thalamus', 'Medulla', 'Cerebrum'], answerIndex: 0 },
+        { q: 'The control and precision of voluntary muscle movements is the work of the:', options: ['cerebrum', 'midbrain', 'thalamus', 'cerebellum'], answerIndex: 3 },
+        { q: 'Brain stem includes all of these EXCEPT:', options: ['midbrain', 'pons', 'cerebellum', 'medulla oblongata'], answerIndex: 2 },
+        { q: 'Breathing continues even during sleep because it is controlled by the:', options: ['cerebrum', 'medulla oblongata', 'cerebellum', 'hypothalamus'], answerIndex: 1 },
+        { q: 'Which of the following is an immediate reflex action?', options: ['Riding a bicycle', 'Reading a book', 'Walking to school', 'Withdrawing hand from hot object'], answerIndex: 3 },
+        { q: 'The correct pathway of a reflex arc is:', options: ['receptor → sensory → inter → motor → effector', 'receptor → motor → inter → sensory → effector', 'effector → sensory → inter → motor → receptor', 'receptor → inter → sensory → motor → effector'], answerIndex: 0 },
+        { q: 'The right cerebral hemisphere controls the:', options: ['right side of body', 'left side of body', 'both sides equally', 'heart rate only'], answerIndex: 1 },
+        { q: 'Which of these is an involuntary action?', options: ['Swimming', 'Eating', 'Heartbeat', 'Reading'], answerIndex: 2 },
+        { q: 'Interneurons are exclusively found inside the:', options: ['muscles', 'glands', 'receptors', 'central nervous system'], answerIndex: 3 },
+        { q: 'After an accident, a boy cannot keep balance while walking. Which part is injured?', options: ['Cerebellum', 'Cerebrum', 'Thalamus', 'Hypothalamus'], answerIndex: 0 },
+        { q: 'If a motor nerve of a person’s arm is cut, he will experience:', options: ['loss of movement', 'increase in memory', 'faster heartbeat', 'loss of vision'], answerIndex: 0 }
+      ],
+      shortQuestions: [
+        { q: 'Differentiate between sensory neurons, interneurons, and motor neurons.', marks: 3 },
+        { q: 'Define receptors and effectors with one clear example of each from daily life.', marks: 3 },
+        { q: 'Why does breathing and heartbeat continue smoothly even while we are fast asleep?', marks: 3 },
+        { q: 'What is a reflex action? How does it protect our body from sudden harm?', marks: 3 },
+        { q: 'Write two major functions of the cerebrum and one function of the cerebellum.', marks: 3 },
+        { q: 'How many pairs of cranial and spinal nerves are present in the human peripheral nervous system?', marks: 3 }
+      ],
+      longQuestions: [
+        { q: 'Draw and explain the complete pathway followed by a nerve impulse in a reflex arc when you accidentally touch a hot iron.', marks: 4 },
+        { q: 'Describe the three main parts of the human hindbrain (cerebellum, pons, and medulla oblongata) and their vital roles.', marks: 4 },
+        { q: 'Brain stem is made of medulla oblongata, pons, and midbrain. Predict what will happen if the brain stem is severely damaged. Give scientific reasons.', marks: 4 }
+      ]
+    };
+
+    // Sample Urdu Dataset to demonstrate automatic RTL & Nastaliq formatting with Universal A, B, C, D OMR bubbles
+    const SAMPLE_URDU_DATA = {
+      detectedLanguage: 'Urdu',
+      isRTL: true,
+      mcqSectionTitle: 'سوال نمبر 1: درست جواب کا انتخاب کریں۔',
+      shortSectionTitle: 'سوال نمبر 2: درج ذیل مختصر سوالات کے جوابات تحریر کریں۔',
+      longSectionTitle: 'سوال نمبر 3: درج ذیل تفصیلی سوالات کے جوابات تحریر کریں۔',
+      mcqs: [
+        { q: 'انسانی اعصابی نظام کی بنیادی ساختی اور فعلی اکائی کیا ہے؟', options: ['نرو', 'نیوران', 'دماغ', 'حرام مغز'], answerIndex: 1 },
+        { q: 'مرکزی اعصابی نظام (CNS) کن حصوں پر مشتمل ہوتا ہے؟', options: ['دماغ اور اعصاب', 'دماغ اور حرام مغز', 'کرینیل اعصاب', 'پٹھے اور غدود'], answerIndex: 1 },
+        { q: 'نیوران کے وہ ریشے جو پیغامات کو سیل باڈی کی طرف لاتے ہیں:', options: ['ایگزون', 'ڈینڈرائٹس', 'مائیلین شیتھ', 'سائناپس'], answerIndex: 1 },
+        { q: 'ایگزون اعصابی پیغامات کو کس طرف منتقل کرتا ہے؟', options: ['سیل باڈی کی طرف', 'سیل باڈی سے دور', 'صرف دل کی طرف', 'صرف معدے کی طرف'], answerIndex: 1 },
+        { q: 'حسی اعضاء سے مرکزی اعصابی نظام تک پیغام لے جانے والے نیورانز ہیں:', options: ['موٹر نیورانز', 'انٹر نیورانز', 'سینسری نیورانز', 'کرینیل نیورانز'], answerIndex: 2 },
+        { q: 'انسان میں کرینیل اعصاب کے کتنے جوڑے پائے جاتے ہیں؟', options: ['12 جوڑے', '31 جوڑے', '10 جوڑے', '21 جوڑے'], answerIndex: 0 },
+        { q: 'انسان میں اسپائنل اعصاب کے کتنے جوڑے ہوتے ہیں؟', options: ['12 جوڑے', '21 جوڑے', '13 جوڑے', '31 جوڑے'], answerIndex: 3 },
+        { q: 'انسانی دماغ کا سب سے بڑا حصہ کون سا ہے؟', options: ['سیریبیلم', 'تھیلامس', 'سیریبرم', 'برین اسٹیم'], answerIndex: 2 },
+        { q: 'دماغ کا کون سا حصہ جسم کے درجہ حرارت اور بھوک پیاس کو کنٹرول کرتا ہے؟', options: ['تھیلامس', 'ہائپوتھیلامس', 'پونز', 'مڈ برین'], answerIndex: 1 },
+        { q: 'کون سا حصہ سیریبیلم اور دماغ کے دیگر حصوں کے درمیان پل کا کام دیتا ہے؟', options: ['پونز', 'تھیلامس', 'میڈولا', 'سیریبرم'], answerIndex: 0 },
+        { q: 'جسم کا توازن برقرار رکھنا اور عضلات کی درست حرکت کس کا کام ہے؟', options: ['سیریبرم', 'مڈ برین', 'تھیلامس', 'سیریبیلم'], answerIndex: 3 },
+        { q: 'برین اسٹیم میں درج ذیل میں سے کون سا حصہ شامل نہیں ہے؟', options: ['مڈ برین', 'پونز', 'سیریبیلم', 'میڈولا اوبلونگیٹا'], answerIndex: 2 },
+        { q: 'نیند کے دوران بھی سانس لینے کا عمل کس حصے کے کنٹرول میں جاری رہتا ہے؟', options: ['سیریبرم', 'میڈولا اوبلونگیٹا', 'سیریبیلم', 'ہائپوتھیلامس'], answerIndex: 1 },
+        { q: 'درج ذیل میں سے کون سا عمل ریفلیکس ایکشن کی مثال ہے؟', options: ['سائیکل چلانا', 'کتاب پڑھنا', 'گرم چیز سے فوراً ہاتھ پیچھے کھینچنا', 'پیدل چلنا'], answerIndex: 2 },
+        { q: 'دماغ کا دایاں نصف کرہ جسم کے کس حصے کو کنٹرول کرتا ہے؟', options: ['دائیں حصے کو', 'بائیں حصے کو', 'صرف دل کو', 'صرف آنکھوں کو'], answerIndex: 1 },
+        { q: 'ان میں سے کون سا عمل غیر ارادی (Involuntary) ہے؟', options: ['تیرنا', 'کھانا کھانا', 'دل کی دھڑکن', 'لکھنا'], answerIndex: 2 },
+        { q: 'انٹر نیورانز کہاں پائے جاتے ہیں؟', options: ['پٹھوں میں', 'غدود میں', 'ریسپٹرز میں', 'مرکزی اعصابی نظام میں'], answerIndex: 3 },
+        { q: 'حادثے کے بعد ایک لڑکا چلتے ہوئے توازن برقرار نہیں رکھ سکتا، اس کا کون سا حصہ متاثر ہوا؟', options: ['سیریبیلم', 'سیریبرم', 'تھیلامس', 'پونز'], answerIndex: 0 },
+        { q: 'ماحول میں ہونے والی کسی بھی تبدیلی کو کیا کہتے ہیں؟', options: ['ردعمل', 'اسٹیمولس (محرک)', 'ایفیکٹر', 'ریفلیکس آرک'], answerIndex: 1 },
+        { q: 'سوچنے، سمجھنے اور یادداشت کا مرکز دماغ کا کون سا حصہ ہے؟', options: ['سیریبرم', 'میڈولا', 'پونز', 'حرام مغز'], answerIndex: 0 }
+      ],
+      shortQuestions: [
+        { q: 'سینسری نیوران، انٹر نیوران اور موٹر نیوران کے افعال میں فرق بیان کریں۔', marks: 3 },
+        { q: 'ریسپٹرز اور ایفیکٹرز کی تعریف کریں اور ہر ایک کی ایک مثال دیں۔', marks: 3 },
+        { q: 'سوتے وقت بھی ہمارے دل کی دھڑکن اور سانس لینے کا عمل کیوں جاری رہتا ہے؟', marks: 3 },
+        { q: 'ریفلیکس ایکشن سے کیا مراد ہے؟ یہ ہمارے جسم کو اچانک نقصان سے کیسے بچاتا ہے؟', marks: 3 },
+        { q: 'سیریبرم کے دو اہم افعال اور سیریبیلم کا ایک فعل تحریر کریں۔', marks: 3 },
+        { q: 'انسانی پیریفرل اعصابی نظام میں کرینیل اور اسپائنل اعصاب کے کتنے جوڑے ہوتے ہیں؟', marks: 3 }
+      ],
+      longQuestions: [
+        { q: 'گرم استری کو ہاتھ لگنے کی صورت میں ریفلیکس آرک میں اعصابی پیغام کے راستے کی وضاحت کریں۔', marks: 4 },
+        { q: 'انسانی دماغ کے پچھلے حصے (Hindbrain) کے تین حصوں کی ساخت اور افعال تفصیل سے بیان کریں۔', marks: 4 },
+        { q: 'اگر کسی انسان کا برین اسٹیم شدید متاثر ہو جائے تو کیا نتائج برآمد ہوں گے؟ سائنسی وجوہات بیان کریں۔', marks: 4 }
+      ]
+    };
+
+    // =========================================================================
+    // 2. DOM ELEMENTS & INITIALIZATION
+    // =========================================================================
+    const el = {
+      screenshotInput: document.getElementById('screenshot-input'),
+      imagePreviewList: document.getElementById('image-preview-list'),
+      imageCountBadge: document.getElementById('image-count-badge'),
+      btnClearImages: document.getElementById('btn-clear-images'),
+      statusBanner: document.getElementById('status-banner'),
+      btnToggleApiKey: document.getElementById('btn-toggle-apikey'),
+      apiKeyDrawer: document.getElementById('api-key-drawer'),
+      apiKeyStatusBadge: document.getElementById('apikey-status-badge'),
+      inpApiKey: document.getElementById('inp-api-key'),
+      btnClearApiKey: document.getElementById('btn-clear-apikey'),
+      langOverride: document.getElementById('language-override'),
+      inpSchool: document.getElementById('inp-school'),
+      inpGrade: document.getElementById('inp-grade'),
+      inpSubject: document.getElementById('inp-subject'),
+      inpUnit: document.getElementById('inp-unit'),
+      inpTime: document.getElementById('inp-time'),
+      inpMarks: document.getElementById('inp-marks'),
+      inpSourceMode: document.getElementById('inp-source-mode'),
+      inpMcqCount: document.getElementById('inp-mcq-count'),
+      inpShortCount: document.getElementById('inp-short-count'),
+      inpLongCount: document.getElementById('inp-long-count'),
+      inpShortLines: document.getElementById('inp-short-lines'),
+      inpLongLines: document.getElementById('inp-long-lines'),
+      shortLinesVal: document.getElementById('short-lines-val'),
+      longLinesVal: document.getElementById('long-lines-val'),
+      toggleAnswerKey: document.getElementById('toggle-answer-key'),
+      toggleWatermark: document.getElementById('toggle-watermark'),
+      btnGenerate: document.getElementById('btn-generate'),
+      btnGenerateText: document.getElementById('btn-generate-text'),
+      genIcon: document.getElementById('gen-icon'),
+      btnPrint: document.getElementById('btn-print'),
+      btnDownloadDoc: document.getElementById('btn-download-doc'),
+      btnDownloadHtml: document.getElementById('btn-download-html'),
+      btnLoadSampleEn: document.getElementById('btn-load-sample-en'),
+      btnLoadSampleUr: document.getElementById('btn-load-sample-ur'),
+      detectedLangLabel: document.getElementById('detected-lang-label'),
+      pagesContainer: document.getElementById('a4-pages-container')
+    };
+
+    function showStatus(message, type = 'info') {
+      const styles = {
+        info: 'bg-sky-500/15 border-sky-500/40 text-sky-200',
+        success: 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200',
+        warning: 'bg-amber-500/15 border-amber-500/40 text-amber-200',
+        error: 'bg-rose-500/15 border-rose-500/40 text-rose-200'
+      };
+      el.statusBanner.className = `rounded-xl p-3 text-xs font-medium border ${styles[type] || styles.info}`;
+      el.statusBanner.textContent = message;
+      el.statusBanner.classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 3. IMAGE UPLOAD, CANVAS COMPRESSION, REORDER & REMOVAL HANDLERS
+    // =========================================================================
+    el.screenshotInput.addEventListener('change', async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length) return;
+
+      showStatus(`Optimizing ${files.length} screenshot(s) for crisp OCR and fast upload...`, 'info');
+      let skippedCount = 0;
+
+      for (const file of files) {
+        if (!file.type.startsWith('image/')) {
+          skippedCount++;
+          continue;
+        }
+        try {
+          const optimized = await compressImageForApiAndThumb(file, 1400, 0.82);
+          state.images.push({
+            id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+            name: file.name,
+            mimeType: optimized.mimeType,
+            base64: optimized.base64,
+            thumbDataUrl: optimized.thumbDataUrl,
+            sizeKB: optimized.sizeKB
+          });
+        } catch (err) {
+          console.warn('Could not decode image:', file.name, err);
+          skippedCount++;
+        }
+      }
+
+      el.screenshotInput.value = '';
+      renderImageThumbnails();
+
+      const totalMB = (state.images.reduce((acc, im) => acc + im.sizeKB, 0) / 1024).toFixed(2);
+      if (state.images.length > 0) {
+        const skipNote = skippedCount > 0 ? ` (${skippedCount} unreadable file(s) skipped)` : '';
+        showStatus(
+          `${state.images.length} textbook page(s) optimized (${totalMB} MB total)${skipNote}. Click "Generate Test Paper".`,
+          'success'
+        );
+      } else {
+        showStatus('No valid image files could be processed. Please upload PNG or JPG screenshots.', 'warning');
+      }
+    });
+
+    /**
+     * Resizes & compresses large textbook screenshots onto an offscreen HTML5 <canvas>
+     * (max 1400px longest side, JPEG 0.82 quality) so:
+     * 1) 18+ screenshots stay well within Gemini API payload limits (~3-6MB total).
+     * 2) A tiny 260px thumbnail data URL is generated so the sidebar never shows broken images or lags.
+     */
+    function compressImageForApiAndThumb(file, maxDimension = 1400, quality = 0.82) {
+      return new Promise((resolve, reject) => {
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+
+        img.onload = () => {
+          try {
+            let width = img.naturalWidth || img.width;
+            let height = img.naturalHeight || img.height;
+
+            if (!width || !height) {
+              URL.revokeObjectURL(objectUrl);
+              reject(new Error('Invalid image dimensions'));
+              return;
+            }
+
+            // Scale down proportionally if larger than maxDimension
+            if (width > maxDimension || height > maxDimension) {
+              if (width >= height) {
+                height = Math.round((height * maxDimension) / width);
+                width = maxDimension;
+              } else {
+                width = Math.round((width * maxDimension) / height);
+                height = maxDimension;
+              }
+            }
+
+            // 1. Render optimized image for Gemini API
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            // White background prevents transparent PNG regions turning black in JPEG
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+
+            const apiDataUrl = canvas.toDataURL('image/jpeg', quality);
+            const base64 = apiDataUrl.split(',')[1];
+            const sizeKB = Math.round((base64.length * 3) / 4 / 1024);
+
+            // 2. Render lightweight thumbnail (max 260px) for reliable, fast DOM preview
+            const thumbMax = 260;
+            let tW = width;
+            let tH = height;
+            if (tW > thumbMax || tH > thumbMax) {
+              if (tW >= tH) {
+                tH = Math.round((tH * thumbMax) / tW);
+                tW = thumbMax;
+              } else {
+                tW = Math.round((tW * thumbMax) / tH);
+                tH = thumbMax;
+              }
+            }
+            const thumbCanvas = document.createElement('canvas');
+            thumbCanvas.width = tW;
+            thumbCanvas.height = tH;
+            const tCtx = thumbCanvas.getContext('2d');
+            tCtx.fillStyle = '#ffffff';
+            tCtx.fillRect(0, 0, tW, tH);
+            tCtx.drawImage(canvas, 0, 0, tW, tH);
+            const thumbDataUrl = thumbCanvas.toDataURL('image/jpeg', 0.72);
+
+            URL.revokeObjectURL(objectUrl);
+            resolve({
+              mimeType: 'image/jpeg',
+              base64,
+              thumbDataUrl,
+              sizeKB
+            });
+          } catch (e) {
+            URL.revokeObjectURL(objectUrl);
+            reject(e);
+          }
+        };
+
+        img.onerror = (err) => {
+          URL.revokeObjectURL(objectUrl);
+          reject(err);
+        };
+
+        img.src = objectUrl;
+      });
+    }
+
+    function renderImageThumbnails() {
+      const totalKB = state.images.reduce((acc, im) => acc + (im.sizeKB || 0), 0);
+      const sizeText = totalKB > 0 ? ` (${(totalKB / 1024).toFixed(1)} MB)` : '';
+      el.imageCountBadge.textContent = `${state.images.length} image${state.images.length === 1 ? '' : 's'}${sizeText}`;
+
+      if (state.images.length > 0) {
+        el.btnClearImages.classList.remove('hidden');
+      } else {
+        el.btnClearImages.classList.add('hidden');
+      }
+
+      el.imagePreviewList.innerHTML = '';
+
+      state.images.forEach((img, idx) => {
+        const card = document.createElement('div');
+        card.className = 'relative group rounded-lg overflow-hidden border border-slate-600 bg-slate-900 aspect-[3/4]';
+        card.innerHTML = `
+          <img src="${img.thumbDataUrl}" alt="${escapeHtml(img.name)}" loading="lazy" class="w-full h-full object-cover" />
+          <span class="absolute top-1 left-1 text-[9px] font-bold bg-slate-900/85 text-slate-200 px-1.5 py-0.5 rounded pointer-events-none">Pg ${idx + 1}</span>
+          <div class="absolute inset-0 bg-slate-950/65 opacity-0 group-hover:opacity-100 transition flex flex-col justify-between p-1.5">
+            <div class="flex justify-end items-center">
+              <button type="button" data-action="remove" data-idx="${idx}" class="w-5 h-5 rounded bg-rose-600 hover:bg-rose-500 text-white text-xs flex items-center justify-center cursor-pointer" title="Remove">×</button>
+            </div>
+            <div class="text-[9px] text-slate-200 truncate text-center px-0.5">${escapeHtml(img.name)}</div>
+            <div class="flex justify-center gap-1">
+              ${idx > 0 ? `<button type="button" data-action="left" data-idx="${idx}" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] text-white cursor-pointer" title="Move Left">◀</button>` : ''}
+              ${idx < state.images.length - 1 ? `<button type="button" data-action="right" data-idx="${idx}" class="px-1.5 py-0.5 rounded bg-slate-700 hover:bg-slate-600 text-[10px] text-white cursor-pointer" title="Move Right">▶</button>` : ''}
+            </div>
+          </div>
+        `;
+        el.imagePreviewList.appendChild(card);
+      });
+
+      el.imagePreviewList.querySelectorAll('button[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = parseInt(btn.dataset.idx, 10);
+          const action = btn.dataset.action;
+          if (action === 'remove') {
+            state.images.splice(idx, 1);
+          } else if (action === 'left' && idx > 0) {
+            [state.images[idx - 1], state.images[idx]] = [state.images[idx], state.images[idx - 1]];
+          } else if (action === 'right' && idx < state.images.length - 1) {
+            [state.images[idx + 1], state.images[idx]] = [state.images[idx], state.images[idx + 1]];
+          }
+          renderImageThumbnails();
+        });
+      });
+    }
+
+    // =========================================================================
+    // 4. GEMINI API INTEGRATION (MULTIMODAL TEXTBOOK SCREENSHOT ANALYSIS)
+    // =========================================================================
+    async function generateTestFromScreenshots() {
+      if (state.images.length === 0) {
+        showStatus('Please upload at least one textbook page screenshot first.', 'warning');
+        return;
+      }
+
+      const mcqCount = Math.min(30, Math.max(5, parseInt(el.inpMcqCount.value, 10) || 20));
+      const shortCount = Math.min(12, Math.max(1, parseInt(el.inpShortCount.value, 10) || 6));
+      const longCount = Math.min(6, Math.max(1, parseInt(el.inpLongCount.value, 10) || 3));
+      const sourceMode = el.inpSourceMode.value;
+      const langPref = el.langOverride.value;
+
+      setGeneratingUI(true);
+      showStatus(`Analyzing ${state.images.length} textbook page(s) and generating A4 exam paper...`, 'info');
+
+      const sourceInstructions = {
+        slo: 'Generate 100% SLO-Based (Student Learning Outcomes) conceptual, analytical, and application-oriented questions derived from the textbook content in the screenshots. Avoid rote-only recall where possible.',
+        exercise: 'Extract and adapt questions directly from the end-of-unit exercises, review questions, and activities visible in the textbook screenshots.',
+        mixed: 'Generate a balanced combination (50% SLO-Based conceptual/analytical questions + 50% questions directly from the textbook unit exercises shown in the screenshots).'
+      }[sourceMode];
+
+      const languageRule = langPref === 'auto'
+        ? 'CRITICAL LANGUAGE RULE: Automatically detect the exact medium/language of the textbook text inside the uploaded screenshots (e.g., English, Urdu, Pashto, or Arabic). Write EVERY SINGLE question, MCQ option, and section heading in that exact same language and script!'
+        : `CRITICAL LANGUAGE RULE: Write EVERY SINGLE question, MCQ option, and section heading strictly in ${langPref} language and script.`;
+
+      const promptText = `You are a senior school examination setter for "${state.schoolName}" (${state.grade}, Subject: ${state.subject}, Unit: ${state.unit}).
+Analyze all ${state.images.length} attached textbook page screenshot(s) carefully.
+
+${languageRule}
+${sourceInstructions}
+
+Generate a complete, well-structured exam paper in valid JSON matching the exact schema requested:
+1. Exactly ${mcqCount} Multiple Choice Questions (MCQs), each with 4 concise options (A, B, C, D) and the 0-based index (0 to 3) of the correct option. Keep option text compact so all ${mcqCount} MCQs fit cleanly on Page 1 in a 2-column layout.
+2. Exactly ${shortCount} Short Answer Questions.
+3. Exactly ${longCount} Long / Detailed Answer Questions.
+4. Set "isRTL" to true if the detected language is Urdu, Pashto, Arabic, or Persian; otherwise false.
+5. Also extract or refine the unitTitle and subject if clearly visible in the textbook pages.`;
+
+      const parts = [{ text: promptText }];
+      for (const img of state.images) {
+        parts.push({
+          inlineData: {
+            mimeType: img.mimeType,
+            data: img.base64
+          }
+        });
+      }
+
+      const payload = {
+        contents: [{ role: 'user', parts }],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: 'OBJECT',
+            properties: {
+              detectedLanguage: { type: 'STRING' },
+              isRTL: { type: 'BOOLEAN' },
+              detectedSubject: { type: 'STRING' },
+              detectedUnitTitle: { type: 'STRING' },
+              mcqSectionTitle: { type: 'STRING' },
+              shortSectionTitle: { type: 'STRING' },
+              longSectionTitle: { type: 'STRING' },
+              mcqs: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    q: { type: 'STRING' },
+                    options: { type: 'ARRAY', items: { type: 'STRING' } },
+                    answerIndex: { type: 'INTEGER' }
+                  },
+                  required: ['q', 'options', 'answerIndex']
+                }
+              },
+              shortQuestions: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    q: { type: 'STRING' },
+                    marks: { type: 'INTEGER' }
+                  },
+                  required: ['q', 'marks']
+                }
+              },
+              longQuestions: {
+                type: 'ARRAY',
+                items: {
+                  type: 'OBJECT',
+                  properties: {
+                    q: { type: 'STRING' },
+                    marks: { type: 'INTEGER' }
+                  },
+                  required: ['q', 'marks']
+                }
+              }
+            },
+            required: ['detectedLanguage', 'isRTL', 'mcqSectionTitle', 'shortSectionTitle', 'longSectionTitle', 'mcqs', 'shortQuestions', 'longQuestions']
+          }
+        }
+      };
+
+      // Use custom key if user entered one for standalone local use; otherwise empty string for Canvas auto-injection
+      const apiKey = (state.customApiKey || "").trim();
+      const primaryModel = 'gemini-3.5-flash-lite';
+      const fallbackModel = 'gemini-3.5-flash-lite';
+
+      const callModel = async (modelName) => {
+        const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        return await fetchWithExponentialBackoff(apiUrl, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      };
+
+      try {
+        let result;
+        try {
+          result = await callModel(primaryModel);
+        } catch (primaryErr) {
+          // If 403 PERMISSION_DENIED or 404 on preview endpoint, automatically retry once with stable gemini-2.5-flash
+          if (primaryErr.status === 403 || primaryErr.status === 404) {
+            result = await callModel(fallbackModel);
+          } else {
+            throw primaryErr;
+          }
+        }
+
+        const rawText = result?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          throw new Error('No structured content returned from Gemini API.');
+        }
+
+        const parsed = JSON.parse(rawText);
+        state.paperData = parsed;
+        state.language = parsed.detectedLanguage || 'English';
+        state.isRTL = Boolean(parsed.isRTL);
+
+        if (parsed.detectedUnitTitle && el.inpUnit.value === 'Unit 2: Human Nervous System') {
+          el.inpUnit.value = parsed.detectedUnitTitle;
+          state.unit = parsed.detectedUnitTitle;
+        }
+        if (parsed.detectedSubject && el.inpSubject.value === 'General Science') {
+          el.inpSubject.value = parsed.detectedSubject;
+          state.subject = parsed.detectedSubject;
+        }
+
+        renderAllFourPages();
+        showStatus(`Successfully generated ${parsed.mcqs.length} MCQs, ${parsed.shortQuestions.length} Short & ${parsed.longQuestions.length} Long questions in ${state.language}!`, 'success');
+      } catch (err) {
+        console.error(err);
+        if (err.status === 403 || (err.message && err.message.includes('PERMISSION_DENIED'))) {
+          el.apiKeyDrawer.classList.remove('hidden');
+          el.inpApiKey.focus();
+          showStatus(
+            'Permission Denied (403): If you are running this file outside Canvas or your key lacks access, paste a valid Google AI Studio Gemini API key in the "API Key" box below and try again.',
+            'error'
+          );
+        } else {
+          showStatus(`Generation error: ${err.message}. Please try again or verify your connection.`, 'error');
+        }
+      } finally {
+        setGeneratingUI(false);
+      }
+    }
+
+    async function fetchWithExponentialBackoff(url, options, maxRetries = 4) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const response = await fetch(url, options);
+        if (response.ok) {
+          return await response.json();
+        }
+        if (response.status === 429 || response.status >= 500) {
+          if (attempt === maxRetries) {
+            const err = new Error(`API HTTP ${response.status}`);
+            err.status = response.status;
+            throw err;
+          }
+          await new Promise(res => setTimeout(res, delay));
+          delay *= 2;
+        } else {
+          const errBody = await response.text();
+          let cleanMsg = errBody.slice(0, 160);
+          try {
+            const parsedErr = JSON.parse(errBody);
+            if (parsedErr?.error?.message) {
+              cleanMsg = parsedErr.error.message;
+            }
+          } catch (_) {}
+          const err = new Error(`API Request Failed (${response.status}): ${cleanMsg}`);
+          err.status = response.status;
+          throw err;
+        }
+      }
+    }
+
+    function setGeneratingUI(isLoading) {
+      el.btnGenerate.disabled = isLoading;
+      if (isLoading) {
+        el.btnGenerate.classList.add('opacity-75', 'cursor-not-allowed');
+        el.btnGenerateText.textContent = 'Analyzing Screenshots & Generating...';
+        el.genIcon.classList.add('animate-spin');
+      } else {
+        el.btnGenerate.classList.remove('opacity-75', 'cursor-not-allowed');
+        el.btnGenerateText.textContent = 'Generate Test Paper from Screenshots';
+        el.genIcon.classList.remove('animate-spin');
+      }
+    }
+
+    // =========================================================================
+    // 5. HELPER: COMPUTE MARKS & SUBJECTIVE PAGE DISTRIBUTION
+    // =========================================================================
+    function computePaperDistribution() {
+      const data = state.paperData;
+      const totalM = parseInt(state.totalMarks, 10) || 50;
+      const mcqCount = (data.mcqs || []).length;
+      const mcqTotalMarks = Math.min(mcqCount, Math.round(totalM * 0.4));
+      const remainingMarks = Math.max(0, totalM - mcqTotalMarks);
+      const shortTotalMarks = Math.round(remainingMarks * 0.6);
+      const longTotalMarks = Math.max(0, remainingMarks - shortTotalMarks);
+
+      const shortQs = data.shortQuestions || [];
+      const longQs = data.longQuestions || [];
+
+      const blocks = [];
+
+      if (shortQs.length > 0) {
+        blocks.push({
+          type: 'section-header',
+          title: data.shortSectionTitle || 'Q.2 Answer the following short questions.',
+          marksText: `(${shortTotalMarks} Marks)`,
+          estHeightMm: 12
+        });
+
+        shortQs.forEach((sq, idx) => {
+          const linesCount = state.shortLines;
+          const estHeight = 14 + linesCount * 7.6;
+          blocks.push({
+            type: 'question',
+            section: 'short',
+            index: idx,
+            number: idx + 1,
+            q: sq.q,
+            marks: sq.marks || Math.max(2, Math.round(shortTotalMarks / shortQs.length)),
+            lines: linesCount,
+            estHeightMm: estHeight
+          });
+        });
+      }
+
+      if (longQs.length > 0) {
+        blocks.push({
+          type: 'section-header',
+          title: data.longSectionTitle || 'Q.3 Answer the following detailed questions.',
+          marksText: `(${longTotalMarks} Marks)`,
+          estHeightMm: 14
+        });
+
+        longQs.forEach((lq, idx) => {
+          const linesCount = state.longLines;
+          const estHeight = 15 + linesCount * 7.6;
+          blocks.push({
+            type: 'question',
+            section: 'long',
+            index: idx,
+            number: idx + 1,
+            q: lq.q,
+            marks: lq.marks || Math.max(4, Math.round(longTotalMarks / longQs.length)),
+            lines: linesCount,
+            estHeightMm: estHeight
+          });
+        });
+      }
+
+      const pagesContent = [[], [], []];
+      const totalEstimatedHeight = blocks.reduce((sum, b) => sum + b.estHeightMm, 0);
+      const targetPerPage = Math.max(210, totalEstimatedHeight / 3);
+
+      let currentPageIdx = 0;
+      let currentHeight = 0;
+
+      blocks.forEach((block) => {
+        if (
+          currentPageIdx < 2 &&
+          currentHeight > 40 &&
+          (currentHeight + block.estHeightMm > 252 ||
+            (currentHeight >= targetPerPage && block.type === 'section-header'))
+        ) {
+          currentPageIdx++;
+          currentHeight = 0;
+        }
+        pagesContent[currentPageIdx].push(block);
+        currentHeight += block.estHeightMm;
+      });
+
+      if (pagesContent[2].length === 0 && pagesContent[1].length > 1) {
+        pagesContent[2].push(pagesContent[1].pop());
+      }
+      if (pagesContent[1].length === 0 && pagesContent[0].length > 1) {
+        pagesContent[1].push(pagesContent[0].pop());
+      }
+
+      return {
+        mcqTotalMarks,
+        shortTotalMarks,
+        longTotalMarks,
+        pagesContent
+      };
+    }
+
+    // =========================================================================
+    // 6. STRICT 4-PAGE A4 RENDERING ENGINE
+    // =========================================================================
+    function renderAllFourPages() {
+      const data = state.paperData;
+      if (!data) return;
+
+      // Apply language override if manually selected
+      const override = el.langOverride.value;
+      let isRTL = data.isRTL;
+      let langLabel = data.detectedLanguage || 'English';
+      if (override !== 'auto') {
+        langLabel = override;
+        isRTL = ['Urdu', 'Pashto', 'Arabic'].includes(override);
+      }
+      state.isRTL = isRTL;
+      state.language = langLabel;
+      el.detectedLangLabel.textContent = `Medium: ${langLabel} (${isRTL ? 'RTL' : 'LTR'})`;
+
+      const dirClass = isRTL ? 'rtl-mode' : '';
+      const watermarkHtml = state.showWatermark
+        ? `<div class="watermark">${escapeHtml(state.schoolName)}</div>`
+        : '';
+
+      const { mcqTotalMarks, pagesContent } = computePaperDistribution();
+
+      // Build Page 1 (Header + All MCQs in 2-column OMR layout)
+      const page1Html = buildPage1Html(data, dirClass, watermarkHtml, mcqTotalMarks);
+
+      // Build Pages 2, 3, and 4 (Distribute Short & Long Questions with Ruled Lines)
+      const subjectivePagesHtml = buildSubjectivePages2to4(
+        pagesContent,
+        dirClass,
+        watermarkHtml
+      );
+
+      el.pagesContainer.innerHTML = page1Html + subjectivePagesHtml;
+
+      // Dynamically verify & auto-shrink Page 1 MCQs if any text wraps beyond available height
+      fitPage1Mcqs();
+    }
+
+    /**
+     * Post-render auto-fit guard for Page 1 MCQs:
+     * Measures .mcq-grid scrollHeight vs clientHeight inside .page-inner.
+     * If content overflows even by 1px, progressively steps down font-size,
+     * line-height, and item bottom margin until 100% of MCQs fit cleanly.
+     */
+    function fitPage1Mcqs() {
+      const page1 = el.pagesContainer.querySelector('#a4-page-1');
+      if (!page1) return;
+
+      const grid = page1.querySelector('.mcq-grid');
+      if (!grid) return;
+
+      // Reset any previous inline overrides before measuring
+      grid.style.fontSize = '';
+      grid.style.lineHeight = '';
+
+      const items = Array.from(grid.querySelectorAll('.mcq-item'));
+      items.forEach(item => {
+        item.style.marginBottom = '';
+      });
+
+      const computed = window.getComputedStyle(grid);
+      let currentFontPx = parseFloat(computed.fontSize) || 11.7;
+      let currentFontPt = currentFontPx * 0.75; // 1pt = 1.3333px
+      let currentLineHeightRatio = state.isRTL ? 1.52 : 1.24;
+      let currentMarginBottomPx = items.length > 0
+        ? (parseFloat(window.getComputedStyle(items[0]).marginBottom) || 4)
+        : 4;
+
+      const minFontPt = 7.2;
+      let guard = 0;
+
+      // Step down in fine increments until scrollHeight fits inside clientHeight with a 2px safety buffer
+      while (grid.scrollHeight > grid.clientHeight - 2 && guard < 40) {
+        guard++;
+
+        if (currentMarginBottomPx > 1.5) {
+          currentMarginBottomPx = Math.max(1.5, currentMarginBottomPx - 0.75);
+          items.forEach(item => {
+            item.style.marginBottom = `${currentMarginBottomPx}px`;
+          });
+        }
+
+        if (grid.scrollHeight > grid.clientHeight - 2 && currentFontPt > minFontPt) {
+          currentFontPt = Math.max(minFontPt, currentFontPt - 0.25);
+          currentLineHeightRatio = Math.max(state.isRTL ? 1.38 : 1.15, currentLineHeightRatio - 0.015);
+          grid.style.fontSize = `${currentFontPt.toFixed(2)}pt`;
+          grid.style.lineHeight = currentLineHeightRatio.toFixed(3);
+        } else if (currentMarginBottomPx <= 1.5 && currentFontPt <= minFontPt) {
+          break;
+        }
+      }
+    }
+
+    function buildPage1Html(data, dirClass, watermarkHtml, mcqTotalMarks) {
+      const isRTL = state.isRTL;
+      const mcqs = data.mcqs || [];
+      const count = mcqs.length;
+
+      // Calibrated typography & vertical rhythm so 18-30 MCQs fit comfortably on Page 1
+      let fontSizeClass = 'text-[9.5pt] leading-[1.3]';
+      let itemSpacingClass = 'mb-1.5';
+      let optionLayoutClass = 'grid-cols-2 gap-x-2 gap-y-0.5 mt-0.5';
+
+      if (count >= 23) {
+        fontSizeClass = 'text-[8pt] leading-[1.18]';
+        itemSpacingClass = 'mb-0.5';
+        optionLayoutClass = 'grid-cols-2 gap-x-1.5 gap-y-0 mt-0';
+      } else if (count >= 18) {
+        fontSizeClass = 'text-[8.8pt] leading-[1.24]';
+        itemSpacingClass = 'mb-1';
+        optionLayoutClass = 'grid-cols-2 gap-x-2 gap-y-0.5 mt-0.5';
+      } else if (count <= 14) {
+        fontSizeClass = 'text-[10.5pt] leading-[1.4]';
+        itemSpacingClass = 'mb-2.5';
+      }
+
+      if (isRTL) {
+        if (count >= 23) {
+          fontSizeClass = 'text-[8.4pt] leading-[1.44]';
+          itemSpacingClass = 'mb-0.5';
+        } else if (count >= 18) {
+          fontSizeClass = 'text-[9pt] leading-[1.52]';
+          itemSpacingClass = 'mb-1';
+        } else {
+          fontSizeClass = 'text-[10pt] leading-[1.7]';
+          itemSpacingClass = 'mb-2';
+        }
+      }
+
+      // Universal English uppercase OMR labels (A, B, C, D) irrespective of medium/language
+      const omrLetters = ['A', 'B', 'C', 'D'];
+
+      const labels = isRTL
+        ? { name: 'نام طالب علم:', roll: 'رول نمبر:', time: 'وقت:', marks: 'کل نمبر:' }
+        : { name: 'Name:', roll: 'Roll No:', time: 'Time:', marks: 'Marks:' };
+
+      const mcqCardsHtml = mcqs.map((item, index) => {
+        const opts = (item.options || []).slice(0, 4);
+        const optionsHtml = opts.map((optText, oIdx) => {
+          const isCorrect = state.showAnswerKey && Number(item.answerIndex) === oIdx;
+          return `
+            <div class="omr-row flex items-start">
+              <span class="omr-bubble ${isCorrect ? 'correct-highlight' : ''}">${omrLetters[oIdx]}</span>
+              <span contenteditable="true" data-edit="mcq-opt" data-mcq-idx="${index}" data-opt-idx="${oIdx}" class="flex-1 break-words">${escapeHtml(optText)}</span>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="mcq-item ${itemSpacingClass} break-inside-avoid">
+            <div class="font-semibold text-slate-900">
+              <span class="font-bold">${index + 1}.</span>
+              <span contenteditable="true" data-edit="mcq-q" data-mcq-idx="${index}">${escapeHtml(item.q)}</span>
+            </div>
+            <div class="grid ${optionLayoutClass} ${isRTL ? 'pr-2.5' : 'pl-2.5'} text-slate-800">
+              ${optionsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      return `
+        <section id="a4-page-1" class="a4-page ${dirClass}">
+          ${watermarkHtml}
+          <div class="page-inner">
+            <!-- GHS PARMOLI Official Worksheet Header -->
+            <header class="border-2 border-slate-900 rounded-lg p-2 mb-1.5 bg-slate-50/70 flex-shrink-0">
+              <div class="flex items-center justify-between border-b border-slate-400 pb-1 mb-1">
+                <div class="w-10 h-10 rounded-full border-2 border-slate-800 flex flex-col items-center justify-center text-[6.5px] font-extrabold leading-tight text-center uppercase tracking-tighter bg-white">
+                  <span>GHS</span>
+                  <span>PARMOLI</span>
+                </div>
+                <div class="text-center flex-1 px-2">
+                  <h1 contenteditable="true" data-edit="schoolName" class="text-[14pt] font-extrabold tracking-wide text-slate-950 uppercase leading-tight">
+                    ${escapeHtml(state.schoolName)}
+                  </h1>
+                  <p contenteditable="true" data-edit="subHeader" class="text-[9.5pt] font-bold text-slate-700 mt-0.5">
+                    ${escapeHtml(state.grade)} &nbsp;|&nbsp; ${escapeHtml(state.subject)} &nbsp;|&nbsp; ${escapeHtml(state.unit)}
+                  </p>
+                </div>
+                <div class="text-[8.5pt] font-semibold text-slate-800 border border-slate-400 rounded px-2 py-0.5 bg-white">
+                  <div><span class="font-bold">${labels.time}</span> <span contenteditable="true" data-edit="timeAllowed">${escapeHtml(state.timeAllowed)}</span></div>
+                  <div><span class="font-bold">${labels.marks}</span> <span contenteditable="true" data-edit="totalMarksDisplay">____ / ${escapeHtml(state.totalMarks)}</span></div>
+                </div>
+              </div>
+
+              <!-- Student Info Strip -->
+              <div class="grid grid-cols-12 gap-3 text-[9pt] font-semibold text-slate-900">
+                <div class="col-span-7 flex items-end gap-1.5">
+                  <span class="whitespace-nowrap">${labels.name}</span>
+                  <span class="flex-1 border-b border-slate-700 h-3.5"></span>
+                </div>
+                <div class="col-span-5 flex items-end gap-1.5">
+                  <span class="whitespace-nowrap">${labels.roll}</span>
+                  <span class="flex-1 border-b border-slate-700 h-3.5"></span>
+                </div>
+              </div>
+            </header>
+
+            <!-- Section 1 Heading -->
+            <div class="flex items-center justify-between border-b-2 border-slate-900 pb-0.5 mb-1.5 flex-shrink-0">
+              <h2 contenteditable="true" data-edit="mcqSectionTitle" class="text-[10.5pt] font-extrabold text-slate-950">
+                ${escapeHtml(data.mcqSectionTitle || 'Q.1 Choose the correct option.')}
+              </h2>
+              <span contenteditable="true" data-edit="mcqMarksLabel" class="text-[9.5pt] font-bold text-slate-900">
+                (${mcqTotalMarks} Marks)
+              </span>
+            </div>
+
+            <!-- 2-Column OMR MCQ Grid (Strictly Page 1) -->
+            <div class="mcq-grid grid grid-cols-2 gap-x-4 ${fontSizeClass} flex-1 min-h-0 content-start overflow-hidden">
+              ${mcqCardsHtml}
+            </div>
+          </div>
+
+          <!-- Footer -->
+          <footer class="relative z-10 pt-1 mt-1 border-t border-slate-300 flex items-center justify-between text-[8.5pt] text-slate-500 font-medium flex-shrink-0">
+            <span>${escapeHtml(state.schoolName)} — ${escapeHtml(state.grade)} (${escapeHtml(state.subject)})</span>
+            <span class="font-bold text-slate-700">Page 1 of 4</span>
+          </footer>
+        </section>
+      `;
+    }
+
+    function buildSubjectivePages2to4(pagesContent, dirClass, watermarkHtml) {
+      const isRTL = state.isRTL;
+
+      return pagesContent.map((pageBlocks, pOffset) => {
+        const pageNumber = pOffset + 2; // 2, 3, 4
+
+        const blocksHtml = pageBlocks.map(b => {
+          if (b.type === 'section-header') {
+            return `
+              <div class="flex items-center justify-between border-b-2 border-slate-900 pb-1 mt-1 mb-2.5">
+                <h2 contenteditable="true" data-edit="sectionTitle" class="text-[11.5pt] font-extrabold text-slate-950">${escapeHtml(b.title)}</h2>
+                <span contenteditable="true" class="text-[10pt] font-bold text-slate-900">${escapeHtml(b.marksText)}</span>
+              </div>
+            `;
+          }
+
+          const linesHtml = Array.from({ length: b.lines })
+            .map(() => `<span class="answer-line"></span>`)
+            .join('');
+
+          return `
+            <div class="mb-3 break-inside-avoid">
+              <div class="flex items-start justify-between gap-2 ${isRTL ? 'text-[11pt] leading-[1.85]' : 'text-[10.5pt] leading-[1.4]'} font-semibold text-slate-900 mb-0.5">
+                <div>
+                  <span class="font-extrabold">${b.number}.</span>
+                  <span contenteditable="true" data-edit="${b.section}-q" data-q-idx="${b.index}">${escapeHtml(b.q)}</span>
+                </div>
+                <span contenteditable="true" data-edit="${b.section}-marks" data-q-idx="${b.index}" class="text-[9.5pt] font-bold text-slate-700 whitespace-nowrap">(${b.marks})</span>
+              </div>
+              <div class="w-full pt-0.5">
+                ${linesHtml}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <section class="a4-page ${dirClass}">
+            ${watermarkHtml}
+            <div class="page-inner">
+              <!-- Compact Running Header for Pages 2, 3, 4 -->
+              <div class="flex items-center justify-between border-b border-slate-400 pb-1.5 mb-2.5 text-[9pt] font-bold text-slate-700">
+                <span>${escapeHtml(state.schoolName)} &nbsp;|&nbsp; ${escapeHtml(state.grade)} &nbsp;|&nbsp; ${escapeHtml(state.subject)}</span>
+                <span>${isRTL ? 'رول نمبر: _________' : 'Roll No: _________'}</span>
+              </div>
+
+              <!-- Subjective Questions & Ruled Lines -->
+              <div class="flex-1 overflow-hidden">
+                ${blocksHtml}
+              </div>
+            </div>
+
+            <!-- Footer -->
+            <footer class="relative z-10 pt-1.5 border-t border-slate-300 flex items-center justify-between text-[8.5pt] text-slate-500 font-medium">
+              <span>${escapeHtml(state.unit)}</span>
+              <span class="font-bold text-slate-700">Page ${pageNumber} of 4</span>
+            </footer>
+          </section>
+        `;
+      }).join('');
+    }
+
+    // =========================================================================
+    // 7. SYNC LIVE INLINE CONTENTEDITABLE EDITS BACK TO STATE
+    // =========================================================================
+    function syncDomEditsToState() {
+      const container = el.pagesContainer;
+      if (!container || !state.paperData) return;
+
+      const schoolEl = container.querySelector('[data-edit="schoolName"]');
+      if (schoolEl) {
+        state.schoolName = schoolEl.innerText.trim();
+        el.inpSchool.value = state.schoolName;
+      }
+
+      const timeEl = container.querySelector('[data-edit="timeAllowed"]');
+      if (timeEl) {
+        state.timeAllowed = timeEl.innerText.trim();
+        el.inpTime.value = state.timeAllowed;
+      }
+
+      const mcqSecEl = container.querySelector('[data-edit="mcqSectionTitle"]');
+      if (mcqSecEl) {
+        state.paperData.mcqSectionTitle = mcqSecEl.innerText.trim();
+      }
+
+      container.querySelectorAll('[data-edit="mcq-q"]').forEach(node => {
+        const idx = parseInt(node.dataset.mcqIdx, 10);
+        if (!Number.isNaN(idx) && state.paperData.mcqs[idx]) {
+          state.paperData.mcqs[idx].q = node.innerText.trim();
+        }
+      });
+
+      container.querySelectorAll('[data-edit="mcq-opt"]').forEach(node => {
+        const mIdx = parseInt(node.dataset.mcqIdx, 10);
+        const oIdx = parseInt(node.dataset.optIdx, 10);
+        if (!Number.isNaN(mIdx) && !Number.isNaN(oIdx) && state.paperData.mcqs[mIdx]) {
+          state.paperData.mcqs[mIdx].options[oIdx] = node.innerText.trim();
+        }
+      });
+
+      container.querySelectorAll('[data-edit="short-q"]').forEach(node => {
+        const idx = parseInt(node.dataset.qIdx, 10);
+        if (!Number.isNaN(idx) && state.paperData.shortQuestions[idx]) {
+          state.paperData.shortQuestions[idx].q = node.innerText.trim();
+        }
+      });
+
+      container.querySelectorAll('[data-edit="long-q"]').forEach(node => {
+        const idx = parseInt(node.dataset.qIdx, 10);
+        if (!Number.isNaN(idx) && state.paperData.longQuestions[idx]) {
+          state.paperData.longQuestions[idx].q = node.innerText.trim();
+        }
+      });
+    }
+
+    // =========================================================================
+    // 8. MICROSOFT WORD (.DOC) EXPORTER
+    // =========================================================================
+    function exportToWordDoc() {
+      if (!state.paperData) {
+        showStatus('Nothing to export yet. Please generate or load a paper first.', 'warning');
+        return;
+      }
+
+      // Capture any live inline edits made by the user on the preview sheets
+      syncDomEditsToState();
+
+      const data = state.paperData;
+      const isRTL = state.isRTL;
+      const dirAttr = isRTL ? 'rtl' : 'ltr';
+      const alignAttr = isRTL ? 'right' : 'left';
+      const fontFamily = isRTL
+        ? "'Noto Nastaliq Urdu', 'Jameel Noori Nastaleeq', 'Amiri', 'Segoe UI', serif"
+        : "'Calibri', 'Arial', sans-serif";
+
+      const { mcqTotalMarks, pagesContent } = computePaperDistribution();
+      const omrLetters = ['A', 'B', 'C', 'D'];
+
+      const labels = isRTL
+        ? { name: 'نام طالب علم:', roll: 'رول نمبر:', time: 'وقت:', marks: 'کل نمبر:' }
+        : { name: 'Name:', roll: 'Roll No:', time: 'Time:', marks: 'Marks:' };
+
+      const mcqs = data.mcqs || [];
+      const mcqFontPt = mcqs.length >= 23 ? '8pt' : (mcqs.length >= 18 ? '8.5pt' : '9.5pt');
+
+      // Build 2-column Word table rows for MCQs
+      let mcqRowsHtml = '';
+      for (let i = 0; i < mcqs.length; i += 2) {
+        const leftMcq = mcqs[i];
+        const rightMcq = mcqs[i + 1];
+
+        const renderWordMcqCell = (item, qNum) => {
+          if (!item) return `<td width="50%" valign="top" style="padding:3pt 6pt;"></td>`;
+          const opts = (item.options || []).slice(0, 4);
+
+          // Render 4 options in a compact 2x2 sub-table inside each MCQ cell
+          const renderOptBadge = (oIdx) => {
+            if (oIdx >= opts.length) return `<td width="50%"></td>`;
+            const isCorrect = state.showAnswerKey && Number(item.answerIndex) === oIdx;
+            const badgeBg = isCorrect ? '#16a34a' : '#ffffff';
+            const badgeColor = isCorrect ? '#ffffff' : '#0f172a';
+            const badgeBorder = isCorrect ? '#15803d' : '#1e293b';
+
+            return `
+              <td width="50%" valign="top" dir="${dirAttr}" align="${alignAttr}" style="padding:1.5pt 2pt; font-size:${mcqFontPt}; font-family:${fontFamily}; color:#1e293b;">
+                <span dir="ltr" style="display:inline-block; font-family:Arial, sans-serif; font-size:7.5pt; font-weight:bold; border:1pt solid ${badgeBorder}; background:${badgeBg}; color:${badgeColor}; padding:0.5pt 3.5pt; border-radius:8pt;">${omrLetters[oIdx]}</span>
+                <span>&nbsp;${escapeHtml(opts[oIdx])}</span>
+              </td>
+            `;
+          };
+
+          return `
+            <td width="50%" valign="top" dir="${dirAttr}" align="${alignAttr}" style="padding:3pt 6pt; vertical-align:top;">
+              <div style="font-weight:bold; font-size:${mcqFontPt}; font-family:${fontFamily}; color:#0f172a; margin-bottom:2pt;">
+                ${qNum}. ${escapeHtml(item.q)}
+              </div>
+              <table width="100%" border="0" cellspacing="0" cellpadding="0" dir="${dirAttr}" style="border-collapse:collapse;">
+                <tr>
+                  ${renderOptBadge(0)}
+                  ${renderOptBadge(1)}
+                </tr>
+                <tr>
+                  ${renderOptBadge(2)}
+                  ${renderOptBadge(3)}
+                </tr>
+              </table>
+            </td>
+          `;
+        };
+
+        mcqRowsHtml += `
+          <tr>
+            ${renderWordMcqCell(leftMcq, i + 1)}
+            ${renderWordMcqCell(rightMcq, i + 2)}
+          </tr>
+        `;
+      }
+
+      // Page 1 HTML for Word
+      const wordPage1Html = `
+        <div class="word-page" dir="${dirAttr}">
+          <!-- Official School Header Box -->
+          <table width="100%" border="1" cellspacing="0" cellpadding="6" dir="${dirAttr}" style="border-collapse:collapse; border:1.5pt solid #0f172a; background-color:#f8fafc; margin-bottom:6pt;">
+            <tr>
+              <td width="14%" align="center" valign="middle" style="border:1pt solid #94a3b8; font-family:Arial, sans-serif; font-size:8pt; font-weight:bold; text-align:center;">
+                GHS<br/>PARMOLI
+              </td>
+              <td width="64%" align="center" valign="middle" style="border:1pt solid #94a3b8; text-align:center;">
+                <div style="font-size:15pt; font-weight:bold; text-transform:uppercase; color:#020617; font-family:${fontFamily};">
+                  ${escapeHtml(state.schoolName)}
+                </div>
+                <div style="font-size:10pt; font-weight:bold; color:#334155; margin-top:2pt; font-family:${fontFamily};">
+                  ${escapeHtml(state.grade)} &nbsp;|&nbsp; ${escapeHtml(state.subject)} &nbsp;|&nbsp; ${escapeHtml(state.unit)}
+                </div>
+              </td>
+              <td width="22%" valign="middle" dir="${dirAttr}" align="${alignAttr}" style="border:1pt solid #94a3b8; font-size:9pt; font-family:${fontFamily};">
+                <div><strong>${labels.time}</strong> ${escapeHtml(state.timeAllowed)}</div>
+                <div style="margin-top:2pt;"><strong>${labels.marks}</strong> ____ / ${escapeHtml(state.totalMarks)}</div>
+              </td>
+            </tr>
+            <tr>
+              <td colspan="2" dir="${dirAttr}" align="${alignAttr}" style="border:1pt solid #94a3b8; font-size:9.5pt; font-weight:bold; font-family:${fontFamily};">
+                ${labels.name} ______________________________________
+              </td>
+              <td dir="${dirAttr}" align="${alignAttr}" style="border:1pt solid #94a3b8; font-size:9.5pt; font-weight:bold; font-family:${fontFamily};">
+                ${labels.roll} ______________
+              </td>
+            </tr>
+          </table>
+
+          <!-- Section 1 Title Bar -->
+          <table width="100%" border="0" cellspacing="0" cellpadding="2" dir="${dirAttr}" style="border-collapse:collapse; border-bottom:1.5pt solid #0f172a; margin-bottom:4pt;">
+            <tr>
+              <td align="${alignAttr}" style="font-size:11pt; font-weight:bold; font-family:${fontFamily}; color:#020617;">
+                ${escapeHtml(data.mcqSectionTitle || 'Q.1 Choose the correct option.')}
+              </td>
+              <td align="${isRTL ? 'left' : 'right'}" style="font-size:10pt; font-weight:bold; font-family:${fontFamily}; color:#0f172a;">
+                (${mcqTotalMarks} Marks)
+              </td>
+            </tr>
+          </table>
+
+          <!-- 2-Column MCQ Grid Table -->
+          <table width="100%" border="0" cellspacing="0" cellpadding="0" dir="${dirAttr}" style="border-collapse:collapse;">
+            ${mcqRowsHtml}
+          </table>
+
+          <!-- Footer -->
+          <table width="100%" border="0" cellspacing="0" cellpadding="2" dir="${dirAttr}" style="border-collapse:collapse; border-top:0.75pt solid #cbd5e1; margin-top:6pt; font-size:8.5pt; color:#64748b;">
+            <tr>
+              <td align="${alignAttr}">${escapeHtml(state.schoolName)} — ${escapeHtml(state.grade)} (${escapeHtml(state.subject)})</td>
+              <td align="${isRTL ? 'left' : 'right'}" style="font-weight:bold; color:#334155;">Page 1 of 4</td>
+            </tr>
+          </table>
+        </div>
+      `;
+
+      // Pages 2, 3, and 4 HTML for Word
+      const wordSubjectivePagesHtml = pagesContent.map((pageBlocks, pOffset) => {
+        const pageNumber = pOffset + 2;
+
+        const blocksWordHtml = pageBlocks.map(b => {
+          if (b.type === 'section-header') {
+            return `
+              <table width="100%" border="0" cellspacing="0" cellpadding="3" dir="${dirAttr}" style="border-collapse:collapse; border-bottom:1.5pt solid #0f172a; margin-top:4pt; margin-bottom:6pt;">
+                <tr>
+                  <td align="${alignAttr}" style="font-size:11.5pt; font-weight:bold; font-family:${fontFamily}; color:#020617;">
+                    ${escapeHtml(b.title)}
+                  </td>
+                  <td align="${isRTL ? 'left' : 'right'}" style="font-size:10pt; font-weight:bold; font-family:${fontFamily}; color:#0f172a;">
+                    ${escapeHtml(b.marksText)}
+                  </td>
+                </tr>
+              </table>
+            `;
+          }
+
+          // Ruled horizontal lines rendered via clean bottom-bordered table rows for crisp Word printing
+          const ruledRowsHtml = Array.from({ length: b.lines })
+            .map(() => `<tr><td style="height:20pt; border-bottom:0.75pt solid #94a3b8;">&nbsp;</td></tr>`)
+            .join('');
+
+          return `
+            <div style="margin-bottom:8pt;">
+              <table width="100%" border="0" cellspacing="0" cellpadding="1" dir="${dirAttr}" style="border-collapse:collapse;">
+                <tr>
+                  <td align="${alignAttr}" style="font-size:10.5pt; font-weight:bold; font-family:${fontFamily}; color:#0f172a;">
+                    ${b.number}. ${escapeHtml(b.q)}
+                  </td>
+                  <td width="45pt" align="${isRTL ? 'left' : 'right'}" valign="top" style="font-size:9.5pt; font-weight:bold; font-family:${fontFamily}; color:#334155;">
+                    (${b.marks})
+                  </td>
+                </tr>
+              </table>
+              <table width="100%" border="0" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+                ${ruledRowsHtml}
+              </table>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <br clear="all" style="page-break-before:always; mso-break-type:section-break;" />
+          <div class="word-page" dir="${dirAttr}">
+            <!-- Compact Running Header -->
+            <table width="100%" border="0" cellspacing="0" cellpadding="3" dir="${dirAttr}" style="border-collapse:collapse; border-bottom:0.75pt solid #94a3b8; margin-bottom:6pt; font-size:9pt; font-weight:bold; color:#334155;">
+              <tr>
+                <td align="${alignAttr}">${escapeHtml(state.schoolName)} &nbsp;|&nbsp; ${escapeHtml(state.grade)} &nbsp;|&nbsp; ${escapeHtml(state.subject)}</td>
+                <td align="${isRTL ? 'left' : 'right'}">${isRTL ? 'رول نمبر: _________' : 'Roll No: _________'}</td>
+              </tr>
+            </table>
+
+            <!-- Subjective Questions & Ruled Lines -->
+            ${blocksWordHtml}
+
+            <!-- Footer -->
+            <table width="100%" border="0" cellspacing="0" cellpadding="2" dir="${dirAttr}" style="border-collapse:collapse; border-top:0.75pt solid #cbd5e1; margin-top:8pt; font-size:8.5pt; color:#64748b;">
+              <tr>
+                <td align="${alignAttr}">${escapeHtml(state.unit)}</td>
+                <td align="${isRTL ? 'left' : 'right'}" style="font-weight:bold; color:#334155;">Page ${pageNumber} of 4</td>
+              </tr>
+            </table>
+          </div>
+        `;
+      }).join('');
+
+      const fullWordHtml = `
+        <html xmlns:o="urn:schemas-microsoft-com:office:office"
+              xmlns:w="urn:schemas-microsoft-com:office:word"
+              xmlns="http://www.w3.org/TR/REC-html40">
+        <head>
+          <meta charset="utf-8" />
+          <title>${escapeHtml(state.schoolName)} — ${escapeHtml(state.unit)}</title>
+          <!--[if gte mso 9]>
+          <xml>
+            <w:WordDocument>
+              <w:View>Print</w:View>
+              <w:Zoom>100</w:Zoom>
+              <w:DoNotOptimizeForBrowser/>
+            </w:WordDocument>
+          </xml>
+          <![endif]-->
+          <style>
+            @page WordSection1 {
+              size: 210mm 297mm;
+              margin: 10mm 12mm 10mm 12mm;
+              mso-header-margin: 5mm;
+              mso-footer-margin: 5mm;
+              mso-paper-source: 0;
+            }
+            div.WordSection1 {
+              page: WordSection1;
+            }
+            body {
+              font-family: ${fontFamily};
+              color: #0f172a;
+              margin: 0;
+              padding: 0;
+            }
+            table {
+              border-collapse: collapse;
+            }
+          </style>
+        </head>
+        <body dir="${dirAttr}">
+          <div class="WordSection1">
+            ${wordPage1Html}
+            ${wordSubjectivePagesHtml}
+          </div>
+        </body>
+        </html>
+      `;
+
+      // Prepend UTF-8 BOM (\ufeff) so Microsoft Word accurately decodes Urdu, Pashto, Arabic, and special symbols
+      const blob = new Blob(['\ufeff', fullWordHtml], {
+        type: 'application/msword;charset=utf-8'
+      });
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const safeSchool = (state.schoolName || 'GHS_PARMOLI').replace(/[^a-zA-Z0-9_-]/g, '_');
+      const safeUnit = (state.unit || 'Exam_Paper').replace(/[^a-zA-Z0-9_-]/g, '_');
+      a.download = `${safeSchool}_${safeUnit}_4Page_A4.doc`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+
+      showStatus('Microsoft Word (.DOC) file downloaded with A4 layout & OMR A, B, C, D options!', 'success');
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // =========================================================================
+    // 9. EVENT LISTENERS & LIVE CONTROLS SYNC
+    // =========================================================================
+    function updateApiKeyBadge() {
+      if (state.customApiKey && state.customApiKey.trim().length > 0) {
+        el.apiKeyStatusBadge.textContent = 'Custom Key Active';
+        el.apiKeyStatusBadge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40';
+      } else {
+        el.apiKeyStatusBadge.textContent = 'Auto (Canvas)';
+        el.apiKeyStatusBadge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-slate-900 text-slate-400 border border-slate-700';
+      }
+    }
+
+    function bindControls() {
+      // Optional Standalone API Key Controls
+      el.inpApiKey.value = state.customApiKey;
+      updateApiKeyBadge();
+
+      el.btnToggleApiKey.addEventListener('click', () => {
+        el.apiKeyDrawer.classList.toggle('hidden');
+      });
+
+      el.inpApiKey.addEventListener('input', () => {
+        state.customApiKey = el.inpApiKey.value.trim();
+        if (state.customApiKey) {
+          localStorage.setItem('ghs_parmoli_gemini_api_key', state.customApiKey);
+        } else {
+          localStorage.removeItem('ghs_parmoli_gemini_api_key');
+        }
+        updateApiKeyBadge();
+      });
+
+      el.btnClearApiKey.addEventListener('click', () => {
+        state.customApiKey = '';
+        el.inpApiKey.value = '';
+        localStorage.removeItem('ghs_parmoli_gemini_api_key');
+        updateApiKeyBadge();
+        showStatus('Custom API key cleared. Using automatic Canvas authentication.', 'info');
+      });
+
+      el.btnClearImages.addEventListener('click', () => {
+        state.images = [];
+        renderImageThumbnails();
+        showStatus('All uploaded screenshots cleared.', 'info');
+      });
+
+      // Live Header Input Sync
+      const headerBindings = [
+        [el.inpSchool, 'schoolName'],
+        [el.inpGrade, 'grade'],
+        [el.inpSubject, 'subject'],
+        [el.inpUnit, 'unit'],
+        [el.inpTime, 'timeAllowed'],
+        [el.inpMarks, 'totalMarks']
+      ];
+
+      headerBindings.forEach(([inputEl, stateKey]) => {
+        inputEl.addEventListener('input', () => {
+          state[stateKey] = inputEl.value;
+          renderAllFourPages();
+        });
+      });
+
+      // Answer Line Sliders
+      el.inpShortLines.addEventListener('input', () => {
+        state.shortLines = parseInt(el.inpShortLines.value, 10);
+        el.shortLinesVal.textContent = `${state.shortLines} lines`;
+        renderAllFourPages();
+      });
+
+      el.inpLongLines.addEventListener('input', () => {
+        state.longLines = parseInt(el.inpLongLines.value, 10);
+        el.longLinesVal.textContent = `${state.longLines} lines`;
+        renderAllFourPages();
+      });
+
+      // Toggles & Language Override
+      el.toggleAnswerKey.addEventListener('change', () => {
+        state.showAnswerKey = el.toggleAnswerKey.checked;
+        renderAllFourPages();
+      });
+
+      el.toggleWatermark.addEventListener('change', () => {
+        state.showWatermark = el.toggleWatermark.checked;
+        renderAllFourPages();
+      });
+
+      el.langOverride.addEventListener('change', () => {
+        renderAllFourPages();
+      });
+
+      // Adjust sample question counts immediately when user changes numbers (if using sample data)
+      [el.inpMcqCount, el.inpShortCount, el.inpLongCount].forEach(numInput => {
+        numInput.addEventListener('change', () => {
+          if (!state.paperData) return;
+          const mCount = Math.min(30, Math.max(5, parseInt(el.inpMcqCount.value, 10) || 20));
+          const sCount = Math.min(12, Math.max(1, parseInt(el.inpShortCount.value, 10) || 6));
+          const lCount = Math.min(6, Math.max(1, parseInt(el.inpLongCount.value, 10) || 3));
+
+          const baseSample = state.isRTL ? SAMPLE_URDU_DATA : SAMPLE_ENGLISH_DATA;
+          while (state.paperData.mcqs.length < mCount) {
+            const template = baseSample.mcqs[state.paperData.mcqs.length % baseSample.mcqs.length];
+            state.paperData.mcqs.push({ ...template });
+          }
+          if (state.paperData.mcqs.length > mCount) {
+            state.paperData.mcqs = state.paperData.mcqs.slice(0, mCount);
+          }
+
+          while (state.paperData.shortQuestions.length < sCount) {
+            const template = baseSample.shortQuestions[state.paperData.shortQuestions.length % baseSample.shortQuestions.length];
+            state.paperData.shortQuestions.push({ ...template });
+          }
+          if (state.paperData.shortQuestions.length > sCount) {
+            state.paperData.shortQuestions = state.paperData.shortQuestions.slice(0, sCount);
+          }
+
+          while (state.paperData.longQuestions.length < lCount) {
+            const template = baseSample.longQuestions[state.paperData.longQuestions.length % baseSample.longQuestions.length];
+            state.paperData.longQuestions.push({ ...template });
+          }
+          if (state.paperData.longQuestions.length > lCount) {
+            state.paperData.longQuestions = state.paperData.longQuestions.slice(0, lCount);
+          }
+
+          renderAllFourPages();
+        });
+      });
+
+      // Generate Button
+      el.btnGenerate.addEventListener('click', generateTestFromScreenshots);
+
+      // Print / Save 4-Page PDF Button
+      el.btnPrint.addEventListener('click', () => {
+        fitPage1Mcqs();
+        window.print();
+      });
+
+      // Re-verify Page 1 fit before browser print dialog opens (e.g., Ctrl+P)
+      window.addEventListener('beforeprint', fitPage1Mcqs);
+
+      // Re-fit Page 1 dynamically if user edits MCQ text inline
+      el.pagesContainer.addEventListener('input', (e) => {
+        if (e.target && e.target.closest('#a4-page-1')) {
+          fitPage1Mcqs();
+        }
+      });
+
+      // Download Microsoft Word .DOC Button
+      el.btnDownloadDoc.addEventListener('click', exportToWordDoc);
+
+      // Download Standalone .HTML of current paper
+      el.btnDownloadHtml.addEventListener('click', () => {
+        syncDomEditsToState();
+        const docClone = document.documentElement.cloneNode(true);
+        // Strip custom API key value from exported HTML DOM for security
+        const clonedKeyInput = docClone.querySelector('#inp-api-key');
+        if (clonedKeyInput) clonedKeyInput.setAttribute('value', '');
+        const htmlContent = '<!DOCTYPE html>\n' + docClone.outerHTML;
+        const blob = new Blob([htmlContent], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        const safeUnit = (state.unit || 'Exam_Paper').replace(/[^a-zA-Z0-9_-]/g, '_');
+        a.download = `${safeUnit}_4Page_A4.html`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showStatus('Standalone .HTML file downloaded!', 'success');
+      });
+
+      // Quick Sample Switchers
+      el.btnLoadSampleEn.addEventListener('click', () => {
+        el.langOverride.value = 'auto';
+        el.inpSubject.value = 'General Science';
+        el.inpUnit.value = 'Unit 2: Human Nervous System';
+        state.subject = 'General Science';
+        state.unit = 'Unit 2: Human Nervous System';
+        state.paperData = JSON.parse(JSON.stringify(SAMPLE_ENGLISH_DATA));
+        renderAllFourPages();
+      });
+
+      el.btnLoadSampleUr.addEventListener('click', () => {
+        el.langOverride.value = 'auto';
+        el.inpSubject.value = 'جنرل سائنس';
+        el.inpUnit.value = 'باب دوم: انسانی اعصابی نظام';
+        state.subject = 'جنرل سائنس';
+        state.unit = 'باب دوم: انسانی اعصابی نظام';
+        state.paperData = JSON.parse(JSON.stringify(SAMPLE_URDU_DATA));
+        renderAllFourPages();
+      });
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      state.paperData = JSON.parse(JSON.stringify(SAMPLE_ENGLISH_DATA));
+      bindControls();
+      renderAllFourPages();
+    });
+  </script>
+</body>
+</html>

@@ -20,6 +20,7 @@ import {
   CompressedImageAsset,
   compressImageFile,
   escapeHtml,
+  parseApiJsonResponse,
 } from '../utils/documentHelpers';
 import { GeneratorPageBlock, paginateGeneratorExam } from '../utils/paginationEngine';
 import { SAMPLE_GENERATOR_ENGLISH, SAMPLE_GENERATOR_URDU } from '../utils/samplePapers';
@@ -188,10 +189,7 @@ export const ExamGeneratorModule: React.FC<ExamGeneratorModuleProps> = ({
           longCount,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to generate exam paper');
-      }
+      const data = await parseApiJsonResponse(res, 'Failed to generate exam paper');
       setPaperData(data);
       if (data.detectedUnitTitle) setUnit(data.detectedUnitTitle);
       if (data.detectedSubject) setSubject(data.detectedSubject);

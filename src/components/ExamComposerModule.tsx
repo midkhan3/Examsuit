@@ -23,6 +23,7 @@ import {
   CompressedImageAsset,
   compressImageFile,
   escapeHtml,
+  parseApiJsonResponse,
   parseRawTextOffline,
 } from '../utils/documentHelpers';
 import { paginateComposerExam, toRoman } from '../utils/paginationEngine';
@@ -120,8 +121,7 @@ export const ExamComposerModule: React.FC<ExamComposerModuleProps> = ({
           hint: imageHint,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'Image transcription failed.');
+      const data = await parseApiJsonResponse(res, 'Image transcription failed.');
       applyComposeResult(data);
       onNotify('Paper transcribed and paginated cleanly within 4 A4 pages.', 'success');
     } catch (err) {
@@ -146,8 +146,7 @@ export const ExamComposerModule: React.FC<ExamComposerModuleProps> = ({
           rawText,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || 'AI formatting failed.');
+      const data = await parseApiJsonResponse(res, 'AI formatting failed.');
       applyComposeResult(data);
       onNotify('Raw questions formatted and auto-paginated!', 'success');
     } catch (err) {

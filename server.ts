@@ -94,6 +94,12 @@ function extractErrorDetails(err: unknown): { status: number; message: string } 
       message: 'API rate limit or quota reached. Please wait a moment and try again.',
     };
   }
+  if (msg.includes('503') || msg.includes('UNAVAILABLE') || msg.includes('high demand')) {
+    return {
+      status: 503,
+      message: 'Gemini AI model is temporarily busy due to high demand. Please retry in a few seconds.',
+    };
+  }
   return { status: 500, message: msg || 'Internal server error' };
 }
 
@@ -622,6 +628,29 @@ OUTPUT & COORDINATE RULES (0-1000 scale on the STUDENT'S image):
     }
     writeStore(store);
     res.json({ deleted: true, id });
+  });
+
+  // Ensure unmatched /api/* routes and Express body-parser/middleware errors always return JSON
+  app.all('/api/*', (_req, res) => {
+    res.status(404).json({ error: 'API endpoint not found.' });
+  });
+
+  app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+    if (req.path.startsWith('/api/')) {
+      const anyErr = err as { status?: number; type?: string; message?: string };
+      if (anyErr?.type === 'entity.too.large' || anyErr?.status === 413) {
+        res.status(413).json({ error: 'Uploaded page payload is too large. Please try a lower resolution file.' });
+        return;
+      }
+      if (anyErr?.type === 'entity.parse.failed' || anyErr?.status === 400) {
+        res.status(400).json({ error: 'Malformed JSON request payload.' });
+        return;
+      }
+      const { status, message } = extractErrorDetails(err);
+      res.status(anyErr?.status && anyErr.status >= 400 ? anyErr.status : status).json({ error: message });
+      return;
+    }
+    next(err);
   });
 
   // Vite dev middleware or static dist serving

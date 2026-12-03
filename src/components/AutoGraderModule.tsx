@@ -22,6 +22,7 @@ import {
 import {
   compositeGradedPageToDataUrl,
   generateSampleAttemptedSheetImage,
+  parseApiJsonResponse,
   readFileAsDataUrl,
   renderPdfToPageImages,
 } from '../utils/documentHelpers';
@@ -83,7 +84,7 @@ export const AutoGraderModule: React.FC<AutoGraderModuleProps> = ({
     try {
       const keyImgs: string[] = [];
       for (const file of files) {
-        if (file.type === 'application/pdf') {
+        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
           const pdfPages = await renderPdfToPageImages(file, 4, 1.8);
           pdfPages.forEach((p) => keyImgs.push(p.dataUrl));
         } else if (file.type.startsWith('image/')) {
@@ -137,10 +138,7 @@ export const AutoGraderModule: React.FC<AutoGraderModuleProps> = ({
           }),
         });
 
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || `Grading failed on page ${i + 1}`);
-        }
+        const data = await parseApiJsonResponse(res, `Grading failed on page ${i + 1}`);
 
         if (!detectedName && data.detectedStudentName) {
           detectedName = data.detectedStudentName;
@@ -244,7 +242,7 @@ export const AutoGraderModule: React.FC<AutoGraderModuleProps> = ({
       const loaded: GradedPage[] = [];
       for (const file of files) {
         if (loaded.length >= 4) break;
-        if (file.type === 'application/pdf') {
+        if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
           const pdfPages = await renderPdfToPageImages(file, 4 - loaded.length, 2.0);
           pdfPages.forEach((p) =>
             loaded.push({

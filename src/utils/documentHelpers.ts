@@ -77,24 +77,58 @@ export async function renderPdfToPageImages(
   const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
   const count = Math.min(pdf.numPages, maxPages);
   const pages: Array<{ pageNum: number; dataUrl: string; width: number; height: number }> = [];
+  const maxDim = 1550;
 
   for (let i = 1; i <= count; i++) {
     const page = await pdf.getPage(i);
-    const viewport = page.getViewport({ scale });
+    const baseVp = page.getViewport({ scale: 1 });
+    const maxBaseDim = Math.max(baseVp.width, baseVp.height) || 1000;
+    const effectiveScale = Math.min(scale, maxDim / maxBaseDim);
+    const viewport = page.getViewport({ scale: effectiveScale });
     const canvas = document.createElement('canvas');
     const ctx = canvas.getContext('2d');
     if (!ctx) continue;
-    canvas.width = viewport.width;
-    canvas.height = viewport.height;
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
     await page.render({ canvasContext: ctx, viewport, canvas }).promise;
     pages.push({
       pageNum: i,
-      dataUrl: canvas.toDataURL('image/jpeg', 0.9),
-      width: viewport.width,
-      height: viewport.height,
+      dataUrl: canvas.toDataURL('image/jpeg', 0.84),
+      width: canvas.width,
+      height: canvas.height,
     });
   }
   return pages;
+}
+
+export async function parseApiJsonResponse<T = any>(res: Response, fallbackError: string): Promise<T> {
+  const rawText = await res.text();
+  const trimmed = rawText.trim();
+
+  if (trimmed.startsWith('<')) {
+    if (res.status === 404 || res.status === 405 || trimmed.includes('<div id="root">')) {
+      throw new Error(
+        'AI backend service is not running on this host (HTML returned instead of JSON). Run the full-stack server or open the AI Studio preview URL.'
+      );
+    }
+    throw new Error(
+      `Server returned an HTML error page (HTTP ${res.status || 'Error'}). Please retry or upload a smaller file.`
+    );
+  }
+
+  let data: any;
+  try {
+    data = trimmed ? JSON.parse(trimmed) : {};
+  } catch {
+    throw new Error(`Invalid server response (HTTP ${res.status}): ${trimmed.slice(0, 120) || fallbackError}`);
+  }
+
+  if (!res.ok) {
+    throw new Error(data?.error || fallbackError);
+  }
+  return data as T;
 }
 
 export function readFileAsDataUrl(file: File): Promise<string> {

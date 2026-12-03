@@ -11,7 +11,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import { SavedExamRecord, SolvedSheetPage, SolverAnnotation } from '../types/exam';
-import { readFileAsDataUrl, renderPdfToPageImages } from '../utils/documentHelpers';
+import { parseApiJsonResponse, readFileAsDataUrl, renderPdfToPageImages } from '../utils/documentHelpers';
 import { SAMPLE_GENERATOR_ENGLISH } from '../utils/samplePapers';
 
 interface PaperKeySolverModuleProps {
@@ -79,7 +79,7 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
 
     try {
       let rawPages: Array<{ pageNum: number; dataUrl: string; width: number; height: number }> = [];
-      if (file.type === 'application/pdf') {
+      if (file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf')) {
         rawPages = await renderPdfToPageImages(file, 4, 1.9);
       } else if (file.type.startsWith('image/')) {
         const dataUrl = await readFileAsDataUrl(file);
@@ -111,10 +111,7 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
             totalPages: initialPages.length,
           }),
         });
-        const data = await res.json();
-        if (!res.ok) {
-          throw new Error(data.error || `Failed on page ${i + 1}`);
-        }
+        const data = await parseApiJsonResponse(res, `Failed on page ${i + 1}`);
         const anns: SolverAnnotation[] = (data.annotations || []).map((a: any, aIdx: number) => ({
           id: `ann_${i}_${aIdx}_${Date.now()}`,
           type: a.type,

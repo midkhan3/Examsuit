@@ -94,65 +94,112 @@
   display: block;
 }
 
+@page {
+  size: A4 portrait;
+  margin: 0;
+}
+
 /* Print Rules: Print only the strict max-4-page A4 document */
 @media print {
-  @page {
-    size: A4 portrait;
-    margin: 0;
+  *,
+  *::before,
+  *::after {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   html,
-  body {
+  body,
+  #root {
     background: #ffffff !important;
     margin: 0 !important;
     padding: 0 !important;
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
   }
 
   .no-print {
     display: none !important;
   }
 
-  .print-stage {
-    padding: 0 !important;
-    margin: 0 !important;
-    background: #ffffff !important;
-    overflow: visible !important;
+  .print-shell,
+  .print-main,
+  .print-layout,
+  .print-stage,
+  .print-pages-list {
     display: block !important;
+    width: 100% !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #ffffff !important;
   }
 
   .a4-sheet {
-    margin: 0 !important;
+    margin: 0 auto !important;
     box-shadow: none !important;
     border: none !important;
     width: 210mm !important;
-    height: 297mm !important;
-    max-height: 297mm !important;
+    height: 296mm !important;
+    max-height: 296mm !important;
+    overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
     page-break-after: always !important;
     break-after: page !important;
   }
 
+  .a4-sheet:last-child,
   .a4-sheet:last-of-type {
     page-break-after: auto !important;
     break-after: auto !important;
   }
 
   .uploaded-print-page {
-    margin: 0 !important;
+    display: flex !important;
+    align-items: flex-start !important;
+    justify-content: center !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
     box-shadow: none !important;
     border: none !important;
-    width: 210mm !important;
-    height: 297mm !important;
-    max-height: 297mm !important;
+    border-radius: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: 99vh !important;
+    background: #ffffff !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
     page-break-after: always !important;
     break-after: page !important;
     overflow: hidden !important;
   }
 
+  .uploaded-print-page:last-child,
   .uploaded-print-page:last-of-type {
     page-break-after: auto !important;
     break-after: auto !important;
+  }
+
+  .uploaded-sheet-canvas {
+    width: min(100vw, calc(98vh * var(--img-ratio, 0.707))) !important;
+    height: min(98vh, calc(100vw / var(--img-ratio, 0.707))) !important;
+    position: relative !important;
+    display: block !important;
+    overflow: hidden !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .uploaded-sheet-canvas > img {
+    width: 100% !important;
+    height: 100% !important;
+    display: block !important;
   }
 
   [contenteditable="true"]:hover,

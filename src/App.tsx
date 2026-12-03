@@ -166,7 +166,7 @@ export default function App() {
         : 'Grade Paper';
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+    <div className="print-shell min-h-screen flex flex-col bg-slate-50 text-slate-900">
       {/* Three-Zone Top Bar */}
       <header className="no-print sticky top-0 z-30 bg-white border-b border-slate-200">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
@@ -264,7 +264,7 @@ export default function App() {
       )}
 
       {/* Main Content Viewport */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
+      <main className="print-main flex-1 max-w-[1440px] w-full mx-auto px-4 sm:px-6 py-6">
         {activeModule === 'generator' && (
           <ExamGeneratorModule
             onSendKeyToGrader={handleSendKeyToGrader}

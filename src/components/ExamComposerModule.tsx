@@ -427,7 +427,7 @@ export const ExamComposerModule: React.FC<ExamComposerModuleProps> = ({
     : 'font-paper-ltr';
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+    <div className="print-layout grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* Left Editor Workspace */}
       <aside className="no-print xl:col-span-5 space-y-4">
         {/* Segmented Mode Switcher */}
@@ -949,7 +949,7 @@ export const ExamComposerModule: React.FC<ExamComposerModuleProps> = ({
           <span className="text-slate-500">Auto-paginated for PDF & .DOC</span>
         </div>
 
-        <div className="w-full overflow-x-auto pb-6 flex flex-col items-center gap-5">
+        <div className="print-pages-list w-full overflow-x-auto pb-6 flex flex-col items-center gap-5">
           {pagination.pages.map((nodes, pageIdx) => (
             <article
               key={pageIdx}

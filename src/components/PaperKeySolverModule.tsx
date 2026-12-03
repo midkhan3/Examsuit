@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CircleDot,
   Eraser,
@@ -81,6 +81,25 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const pageContainerRefs = useRef<(HTMLDivElement | null)[]>([]);
 
+  useEffect(() => {
+    const onBeforePrint = () => {
+      setSelectedAnn(null);
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
+      }
+    };
+    window.addEventListener('beforeprint', onBeforePrint);
+    return () => window.removeEventListener('beforeprint', onBeforePrint);
+  }, []);
+
+  const getImageDimensions = (dataUrl: string): Promise<{ width: number; height: number }> =>
+    new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve({ width: img.naturalWidth || 900, height: img.naturalHeight || 1270 });
+      img.onerror = () => resolve({ width: 900, height: 1270 });
+      img.src = dataUrl;
+    });
+
   const selectedAnnotation =
     selectedAnn && uploadedPages[selectedAnn.pageIdx]
       ? uploadedPages[selectedAnn.pageIdx].annotations.find((a) => a.id === selectedAnn.annId) || null
@@ -147,7 +166,8 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
         rawPages = await renderPdfToPageImages(file, 4, 1.9);
       } else if (file.type.startsWith('image/')) {
         const dataUrl = await readFileAsDataUrl(file);
-        rawPages = [{ pageNum: 1, dataUrl, width: 900, height: 1200 }];
+        const dims = await getImageDimensions(dataUrl);
+        rawPages = [{ pageNum: 1, dataUrl, width: dims.width, height: dims.height }];
       } else {
         throw new Error('Please upload a valid PDF or image file.');
       }
@@ -383,7 +403,7 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
   };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+    <div className="print-layout grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* Left Control Column */}
       <aside className="no-print xl:col-span-4 space-y-4">
         <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
@@ -652,7 +672,13 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => window.print()}
+              onClick={() => {
+                setSelectedAnn(null);
+                if (document.activeElement instanceof HTMLElement) {
+                  document.activeElement.blur();
+                }
+                setTimeout(() => window.print(), 20);
+              }}
               className="py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
@@ -733,23 +759,34 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
       {/* Right Sheet Preview Stage */}
       <section className="print-stage xl:col-span-8 flex flex-col items-center">
         {uploadedPages.length > 0 ? (
-          <div className="w-full flex flex-col items-center gap-5 pb-6">
-            {uploadedPages.map((pg, pIdx) => (
+          <div className="print-pages-list w-full flex flex-col items-center gap-5 pb-6">
+            {uploadedPages.map((pg, pIdx) => {
+              const ratio = Number(((pg.width || 210) / (pg.height || 297)).toFixed(4));
+
+              return (
               <div
                 key={pg.pageNum}
-                ref={(el) => {
-                  pageContainerRefs.current[pIdx] = el;
-                }}
-                onClick={(e) => handlePageClick(pIdx, e)}
-                className={`uploaded-print-page relative bg-white border border-slate-200 shadow-sm rounded-lg overflow-hidden w-full max-w-[210mm] ${
-                  placementMode === 'select' ? 'cursor-default' : 'cursor-crosshair'
-                }`}
+                className="uploaded-print-page bg-white border border-slate-200 shadow-sm rounded-lg overflow-hidden w-full max-w-[210mm]"
               >
-                <img
-                  src={pg.imageDataUrl}
-                  alt={`Test Page ${pg.pageNum}`}
-                  className="w-full h-auto block select-none pointer-events-none"
-                />
+                <div
+                  ref={(el) => {
+                    pageContainerRefs.current[pIdx] = el;
+                  }}
+                  onClick={(e) => handlePageClick(pIdx, e)}
+                  style={
+                    {
+                      '--img-ratio': String(ratio),
+                    } as React.CSSProperties
+                  }
+                  className={`uploaded-sheet-canvas relative w-full ${
+                    placementMode === 'select' ? 'cursor-default' : 'cursor-crosshair'
+                  }`}
+                >
+                  <img
+                    src={pg.imageDataUrl}
+                    alt={`Test Page ${pg.pageNum}`}
+                    className="w-full h-auto block select-none pointer-events-none"
+                  />
 
                 {inkVisible &&
                   pg.annotations.map((ann) => {
@@ -896,12 +933,14 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
                       </div>
                     );
                   })}
+                </div>
               </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           /* Default Sample Solved 2-Page Sheet */
-          <div className="w-full overflow-x-auto pb-6 flex flex-col items-center gap-5">
+          <div className="print-pages-list w-full overflow-x-auto pb-6 flex flex-col items-center gap-5">
             {/* Page 1 */}
             <article className="a4-sheet p-[9mm_11mm] font-paper-ltr">
               <div className="flex-1 min-h-0 flex flex-col overflow-hidden">

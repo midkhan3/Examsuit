@@ -439,7 +439,7 @@ export const ExamGeneratorModule: React.FC<ExamGeneratorModuleProps> = ({
     : { name: 'Name:', roll: 'Roll No:', time: 'Time:', marks: 'Marks:' };
 
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+    <div className="print-layout grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
       {/* Left Configuration Column */}
       <aside className="no-print xl:col-span-4 space-y-4">
         {/* Textbook Screenshot Upload */}
@@ -799,7 +799,7 @@ export const ExamGeneratorModule: React.FC<ExamGeneratorModuleProps> = ({
           </div>
         </div>
 
-        <div className="w-full overflow-x-auto pb-6 flex flex-col items-center gap-5">
+        <div className="print-pages-list w-full overflow-x-auto pb-6 flex flex-col items-center gap-5">
           {/* PAGES 1..N (Strict Max 4): Unified continuous flow covering Page 1 + numbering 1..totalPages */}
           {pagination.pages.map((blocks, pageOffset) => {
             const pageNum = pageOffset + 1;

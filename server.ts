@@ -369,10 +369,69 @@ Core Rules:
     }
   });
 
-  // 3. Paper Key Generator / Handwritten Test Solver
-  app.post('/api/ai/solve-key', async (req, res) => {
+  // 3a. Extract Official Answer Key First (without overlay coordinates)
+  app.post('/api/ai/extract-key', async (req, res) => {
     try {
       const { imageBase64, mimeType = 'image/jpeg', pageIndex = 0, totalPages = 1 } = req.body ?? {};
+      if (!imageBase64) {
+        res.status(400).json({ error: 'Missing page image data.' });
+        return;
+      }
+
+      const ai = getGeminiClient();
+      const systemInstruction = `You are an expert school/college examiner and subject specialist.
+Carefully read every question on the uploaded test page (MCQs, True/False, Fill-in-the-blanks, Short Questions, and Long Questions) and produce an accurate, well-organized Official Answer Key.
+Formatting guidelines:
+- Group by section/question type if present (e.g., "MCQs: 1-c, 2-b, 3-c..." with the option letter and brief value if helpful).
+- For True/False, list "1-T, 2-F...".
+- For blanks and short questions, provide concise, accurate marking answers.
+- Preserve the exact question numbers shown on the page and the original language of the paper.`;
+
+      const response = await callWithRetry(() =>
+        ai.models.generateContent({
+          model: 'gemini-4-hydrogen',
+          contents: {
+            parts: [
+              { text: `Extract and solve all questions on Page ${pageIndex + 1} of ${totalPages} to build the Official Answer Key.` },
+              { inlineData: { mimeType, data: imageBase64 } },
+            ],
+          },
+          config: {
+            systemInstruction,
+            responseMimeType: 'application/json',
+            responseSchema: {
+              type: Type.OBJECT,
+              properties: {
+                answerKeySummary: { type: Type.STRING },
+              },
+              required: ['answerKeySummary'],
+            },
+          },
+        })
+      );
+
+      const text = (response.text ?? '').trim();
+      if (!text) {
+        res.status(502).json({ error: 'Model returned empty answer key content.' });
+        return;
+      }
+      res.json(JSON.parse(text));
+    } catch (err) {
+      const { status, message } = extractErrorDetails(err);
+      res.status(status).json({ error: message });
+    }
+  });
+
+  // 3b. Paper Key Generator / Handwritten Test Solver (Key-Guided or Standalone Overlay)
+  app.post('/api/ai/solve-key', async (req, res) => {
+    try {
+      const {
+        imageBase64,
+        mimeType = 'image/jpeg',
+        pageIndex = 0,
+        totalPages = 1,
+        answerKeyText = '',
+      } = req.body ?? {};
       if (!imageBase64) {
         res.status(400).json({ error: 'Missing page image data.' });
         return;
@@ -382,8 +441,13 @@ Core Rules:
 
       const systemInstruction = `You are an expert school/college exam solver and document layout analyzer.
 Examine the uploaded test page image carefully. Solve EVERY question, blank, true/false bracket, MCQ option bubble/checkbox, and header field accurately.
+${
+  String(answerKeyText).trim()
+    ? `CRITICAL: Follow the teacher's Official Answer Key provided below strictly when choosing MCQ options, True/False values, blanks, and written answers.\n\nOFFICIAL ANSWER KEY:\n${String(answerKeyText).trim()}\n`
+    : ''
+}
 Return precise normalized bounding boxes (0 to 1000 scale, where [0,0] is top-left and [1000,1000] is bottom-right) indicating the EXACT location on the sheet where the answer should appear:
-- For MCQ bubbles/circles/checkboxes (type: "bubble"): give the exact center box [ymin, xmin, ymax, xmax] of the correct option's circle/bubble.
+- For MCQ bubbles/circles/checkboxes (type: "bubble"): give the exact tight bounding box [ymin, xmin, ymax, xmax] directly around the small option circle/bubble (e.g., the small circle before a), b), c), d)) so its center ((ymin+ymax)/2, (xmin+xmax)/2) lands squarely inside that circle.
 - For True/False parentheses/boxes (type: "short_text"): give the exact box inside the "(   )" where "T" or "F" should be written.
 - For Fill-in-the-blanks & Header fields (type: "short_text"): give the box directly on top of the blank underline.
 - For Short/Long Subjective Questions (type: "paragraph"): give the bounding box [ymin, xmin, ymax, xmax] of the empty answer area / ruled lines below the question prompt where "Ans: ..." should be placed concisely without overlapping the next question.
@@ -394,7 +458,11 @@ Also return "answerKeySummary" as a clean plain-text list of correct answers for
           model: 'gemini-4-hydrogen',
           contents: {
             parts: [
-              { text: `Solve all questions on Page ${pageIndex + 1} of ${totalPages} and provide exact overlay coordinates plus an answer key summary.` },
+              {
+                text: `Annotate Page ${pageIndex + 1} of ${totalPages} with exact overlay coordinates${
+                  String(answerKeyText).trim() ? ' matching the provided Official Answer Key' : ' and an answer key summary'
+                }.`,
+              },
               { inlineData: { mimeType, data: imageBase64 } },
             ],
           },

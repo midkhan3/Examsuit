@@ -1,12 +1,14 @@
 import React, { useRef, useState } from 'react';
 import {
   CircleDot,
+  Eraser,
   Eye,
   EyeOff,
   FileUp,
   KeyRound,
   PenTool,
   Printer,
+  RefreshCw,
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
@@ -63,11 +65,58 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
   const [inkVisible, setInkVisible] = useState(true);
   const [placementMode, setPlacementMode] = useState<'text' | 'bubble'>('text');
   const [isSolving, setIsSolving] = useState(false);
+  const [isFilling, setIsFilling] = useState(false);
   const [solveProgress, setSolveProgress] = useState('');
   const [extractedKeyText, setExtractedKeyText] = useState(SAMPLE_KEY_SUMMARY);
   const [activeFileName, setActiveFileName] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const extractKeyForPages = async (targetPages: SolvedSheetPage[]) => {
+    if (targetPages.length === 0) return;
+    setIsSolving(true);
+    setExtractedKeyText('');
+    const keySummaries: string[] = [];
+
+    try {
+      for (let i = 0; i < targetPages.length; i++) {
+        setSolveProgress(`Extracting Answer Key: Page ${i + 1} of ${targetPages.length}...`);
+        const base64 = targetPages[i].imageDataUrl.split(',')[1];
+        const res = await fetch('/api/ai/extract-key', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            imageBase64: base64,
+            mimeType: 'image/jpeg',
+            pageIndex: i,
+            totalPages: targetPages.length,
+          }),
+        });
+        const data = await parseApiJsonResponse<{ answerKeySummary?: string }>(
+          res,
+          `Failed to extract key on page ${i + 1}`
+        );
+        if (data.answerKeySummary) {
+          keySummaries.push(
+            targetPages.length > 1 ? `Page ${i + 1}:\n${data.answerKeySummary}` : data.answerKeySummary
+          );
+          setExtractedKeyText(keySummaries.join('\n\n'));
+        }
+      }
+      onNotify(
+        `Official Answer Key ready (${targetPages.length} page${targetPages.length > 1 ? 's' : ''}). Now fill manually on the sheet or click "Auto-Fill Paper with AI".`,
+        'success'
+      );
+    } catch (err) {
+      onNotify(
+        `${err instanceof Error ? err.message : 'Answer key extraction failed.'} You can still type the key or annotate manually on the sheet.`,
+        'error'
+      );
+    } finally {
+      setIsSolving(false);
+      setSolveProgress('');
+    }
+  };
 
   const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -76,6 +125,7 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
     setIsSolving(true);
     setSolveProgress(`Loading "${file.name}" (max 4 pages)...`);
     setActiveFileName(file.name);
+    setExtractedKeyText('');
 
     try {
       let rawPages: Array<{ pageNum: number; dataUrl: string; width: number; height: number }> = [];
@@ -96,11 +146,28 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
         annotations: [],
       }));
       setUploadedPages(initialPages);
+      e.target.value = '';
+      await extractKeyForPages(initialPages);
+    } catch (err) {
+      onNotify(
+        `${err instanceof Error ? err.message : 'Could not load paper.'} You can still type the key or annotate manually.`,
+        'error'
+      );
+      setIsSolving(false);
+      setSolveProgress('');
+      e.target.value = '';
+    }
+  };
 
-      const keySummaries: string[] = [];
-      for (let i = 0; i < initialPages.length; i++) {
-        setSolveProgress(`Solving Page ${i + 1} of ${initialPages.length} with AI...`);
-        const base64 = initialPages[i].imageDataUrl.split(',')[1];
+  const handleAutoFillWithAI = async () => {
+    if (uploadedPages.length === 0) return;
+    setIsFilling(true);
+    setInkVisible(true);
+
+    try {
+      for (let i = 0; i < uploadedPages.length; i++) {
+        setSolveProgress(`Auto-Filling Page ${i + 1} of ${uploadedPages.length} from Key...`);
+        const base64 = uploadedPages[i].imageDataUrl.split(',')[1];
         const res = await fetch('/api/ai/solve-key', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -108,7 +175,8 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
             imageBase64: base64,
             mimeType: 'image/jpeg',
             pageIndex: i,
-            totalPages: initialPages.length,
+            totalPages: uploadedPages.length,
+            answerKeyText: extractedKeyText,
           }),
         });
         const data = await parseApiJsonResponse(res, `Failed on page ${i + 1}`);
@@ -121,28 +189,25 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
           ymax: a.ymax,
           xmax: a.xmax,
         }));
-        if (data.answerKeySummary) {
-          keySummaries.push(`Page ${i + 1}:\n${data.answerKeySummary}`);
-        }
         setUploadedPages((prev) =>
           prev.map((pg, idx) => (idx === i ? { ...pg, annotations: anns } : pg))
         );
       }
-
-      if (keySummaries.length > 0) {
-        setExtractedKeyText(keySummaries.join('\n\n'));
-      }
-      onNotify(`Solved ${initialPages.length} page(s) in handwritten overlay mode.`, 'success');
+      onNotify(`Auto-filled ${uploadedPages.length} page(s) using the Official Answer Key.`, 'success');
     } catch (err) {
       onNotify(
-        `${err instanceof Error ? err.message : 'Solving failed.'} You can still click anywhere on the sheet to annotate manually.`,
+        `${err instanceof Error ? err.message : 'Auto-fill failed.'} You can still click anywhere on the sheet to fill manually.`,
         'error'
       );
     } finally {
-      setIsSolving(false);
+      setIsFilling(false);
       setSolveProgress('');
-      e.target.value = '';
     }
+  };
+
+  const handleClearSheetInk = () => {
+    setUploadedPages((prev) => prev.map((pg) => ({ ...pg, annotations: [] })));
+    onNotify('Cleared sheet annotations. You can fill manually or run AI Auto-Fill.', 'info');
   };
 
   const handlePageClick = (pageIdx: number, e: React.MouseEvent<HTMLDivElement>) => {
@@ -236,22 +301,34 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
 
           <button
             type="button"
-            disabled={isSolving}
+            disabled={isSolving || isFilling}
             onClick={() => fileInputRef.current?.click()}
-            className="w-full py-5 px-4 border border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50 hover:bg-indigo-50/40 rounded-lg flex flex-col items-center gap-1.5 cursor-pointer"
+            className="w-full py-5 px-4 border border-dashed border-slate-300 hover:border-indigo-500 bg-slate-50 hover:bg-indigo-50/40 rounded-lg flex flex-col items-center gap-1.5 cursor-pointer disabled:opacity-60"
           >
             <FileUp className="w-6 h-6 text-indigo-600" />
             <span className="text-xs font-semibold text-slate-800">
-              {isSolving ? solveProgress || 'Solving Sheet...' : 'Upload Test PDF or Image to Solve'}
+              {isSolving || isFilling ? solveProgress || 'Processing Sheet...' : 'Upload Test PDF or Image'}
             </span>
             <span className="text-[11px] text-slate-500">
-              Generates blue-ink answers, shaded OMR bubbles & answer key
+              Generates Official Answer Key first — then fill manually or with AI
             </span>
           </button>
 
           {uploadedPages.length > 0 && (
-            <div className="border-t border-slate-100 pt-3 space-y-2">
-              <div className="text-xs font-semibold text-slate-700">Click-to-Write Overlay Mode</div>
+            <div className="border-t border-slate-100 pt-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <div className="text-xs font-semibold text-slate-700">Fill Paper Manually (Click-to-Write)</div>
+                {uploadedPages.some((p) => p.annotations.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={handleClearSheetInk}
+                    className="text-[11px] text-rose-600 hover:underline font-medium flex items-center gap-1 cursor-pointer"
+                  >
+                    <Eraser className="w-3 h-3" />
+                    <span>Clear Ink</span>
+                  </button>
+                )}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
@@ -279,7 +356,7 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
                 </button>
               </div>
               <p className="text-[11px] text-slate-500">
-                Click anywhere on a sheet to add an item. Double-click an item to remove it.
+                Click anywhere on a sheet to fill manually, or use &ldquo;Auto-Fill Paper with AI&rdquo; below. Double-click an item to remove it.
               </p>
             </div>
           )}
@@ -321,16 +398,47 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
 
         {/* Extracted Answer Key Editor */}
         <section className="bg-white border border-slate-200 rounded-xl p-4 space-y-3">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-900">Official Answer Key</h3>
-            <Sparkles className="w-4 h-4 text-indigo-600" />
+            {uploadedPages.length > 0 ? (
+              <button
+                type="button"
+                disabled={isSolving || isFilling}
+                onClick={() => extractKeyForPages(uploadedPages)}
+                className="text-xs font-semibold text-indigo-600 hover:text-indigo-700 flex items-center gap-1 disabled:opacity-50 cursor-pointer"
+                title="Re-extract Official Answer Key from uploaded sheet"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${isSolving ? 'animate-spin' : ''}`} />
+                <span>Regenerate Key</span>
+              </button>
+            ) : (
+              <Sparkles className="w-4 h-4 text-indigo-600" />
+            )}
           </div>
           <textarea
             rows={8}
             value={extractedKeyText}
             onChange={(e) => setExtractedKeyText(e.target.value)}
+            placeholder={
+              isSolving
+                ? 'Extracting Official Answer Key from uploaded paper...'
+                : 'Official Answer Key will appear here first upon upload...'
+            }
             className="w-full p-2.5 text-xs font-mono-tabular border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed"
           />
+          {uploadedPages.length > 0 && (
+            <button
+              type="button"
+              disabled={isSolving || isFilling}
+              onClick={handleAutoFillWithAI}
+              className="w-full py-2.5 px-3 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <Sparkles className="w-4 h-4" />
+              <span>
+                {isFilling ? solveProgress || 'Auto-Filling Paper...' : 'Auto-Fill Paper with AI (Using Above Key)'}
+              </span>
+            </button>
+          )}
           <button
             type="button"
             onClick={handleSendToGrader}
@@ -365,6 +473,8 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
                     const widthPct = Math.max(2, ((ann.xmax - ann.xmin) / 1000) * 100);
 
                     if (ann.type === 'bubble') {
+                      const centerTopPct = ((ann.ymin + ann.ymax) / 2 / 1000) * 100;
+                      const centerLeftPct = ((ann.xmin + ann.xmax) / 2 / 1000) * 100;
                       return (
                         <div
                           key={ann.id}
@@ -375,12 +485,12 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
                           }}
                           title="Double-click to remove bubble"
                           style={{
-                            top: `${topPct + 0.8}%`,
-                            left: `${leftPct + 0.8}%`,
+                            top: `${centerTopPct}%`,
+                            left: `${centerLeftPct}%`,
                             transform: 'translate(-50%, -50%) rotate(14deg)',
                             background: 'radial-gradient(circle at 40% 40%, #254eb8 20%, #16327a 85%, #0f2357 100%)',
                           }}
-                          className="absolute w-3.5 h-3.5 rounded-full shadow-sm cursor-pointer z-20"
+                          className="absolute w-3 h-3 rounded-full shadow-sm cursor-pointer z-20"
                         />
                       );
                     }

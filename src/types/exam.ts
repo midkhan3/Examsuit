@@ -64,6 +64,7 @@ export interface SolverAnnotation {
   xmin: number;
   ymax: number;
   xmax: number;
+  fontSizePx?: number;
 }
 
 export interface SolvedSheetPage {

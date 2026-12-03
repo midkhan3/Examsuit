@@ -5,12 +5,17 @@ import {
   Eye,
   EyeOff,
   FileUp,
+  GripVertical,
   KeyRound,
+  Minus,
+  MousePointer,
   PenTool,
+  Plus,
   Printer,
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Trash2,
 } from 'lucide-react';
 import { SavedExamRecord, SolvedSheetPage, SolverAnnotation } from '../types/exam';
 import { parseApiJsonResponse, readFileAsDataUrl, renderPdfToPageImages } from '../utils/documentHelpers';
@@ -63,7 +68,10 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
 }) => {
   const [uploadedPages, setUploadedPages] = useState<SolvedSheetPage[]>([]);
   const [inkVisible, setInkVisible] = useState(true);
-  const [placementMode, setPlacementMode] = useState<'text' | 'bubble'>('text');
+  const [placementMode, setPlacementMode] = useState<'text' | 'bubble' | 'select'>('text');
+  const [manualFontSize, setManualFontSize] = useState<number>(15);
+  const [manualBoxWidthPct, setManualBoxWidthPct] = useState<number>(32);
+  const [selectedAnn, setSelectedAnn] = useState<{ pageIdx: number; annId: string } | null>(null);
   const [isSolving, setIsSolving] = useState(false);
   const [isFilling, setIsFilling] = useState(false);
   const [solveProgress, setSolveProgress] = useState('');
@@ -71,6 +79,12 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
   const [activeFileName, setActiveFileName] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const pageContainerRefs = useRef<(HTMLDivElement | null)[]>([]);
+
+  const selectedAnnotation =
+    selectedAnn && uploadedPages[selectedAnn.pageIdx]
+      ? uploadedPages[selectedAnn.pageIdx].annotations.find((a) => a.id === selectedAnn.annId) || null
+      : null;
 
   const extractKeyForPages = async (targetPages: SolvedSheetPage[]) => {
     if (targetPages.length === 0) return;
@@ -207,15 +221,106 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
 
   const handleClearSheetInk = () => {
     setUploadedPages((prev) => prev.map((pg) => ({ ...pg, annotations: [] })));
+    setSelectedAnn(null);
     onNotify('Cleared sheet annotations. You can fill manually or run AI Auto-Fill.', 'info');
   };
 
+  const updateAnnotation = (
+    pageIdx: number,
+    annId: string,
+    updater: (ann: SolverAnnotation) => SolverAnnotation
+  ) => {
+    setUploadedPages((prev) =>
+      prev.map((pg, idx) =>
+        idx === pageIdx
+          ? {
+              ...pg,
+              annotations: pg.annotations.map((a) => (a.id === annId ? updater(a) : a)),
+            }
+          : pg
+      )
+    );
+  };
+
+  const handleApplyFontToAll = (fontSizePx: number) => {
+    setUploadedPages((prev) =>
+      prev.map((pg) => ({
+        ...pg,
+        annotations: pg.annotations.map((a) => (a.type !== 'bubble' ? { ...a, fontSizePx } : a)),
+      }))
+    );
+    onNotify(`Applied ${fontSizePx}px font size to all text boxes.`, 'info');
+  };
+
+  const handleStartPointerAdjust = (
+    e: React.PointerEvent,
+    pageIdx: number,
+    ann: SolverAnnotation,
+    mode: 'move' | 'resize'
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    const container = pageContainerRefs.current[pageIdx];
+    if (!container) return;
+    const rect = container.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    setSelectedAnn({ pageIdx, annId: ann.id });
+
+    const startClientX = e.clientX;
+    const startClientY = e.clientY;
+    const orig = { xmin: ann.xmin, xmax: ann.xmax, ymin: ann.ymin, ymax: ann.ymax };
+    const boxW = Math.max(20, orig.xmax - orig.xmin);
+    const boxH = Math.max(16, orig.ymax - orig.ymin);
+
+    const onPointerMove = (moveEvt: PointerEvent) => {
+      const dxNorm = ((moveEvt.clientX - startClientX) / rect.width) * 1000;
+      const dyNorm = ((moveEvt.clientY - startClientY) / rect.height) * 1000;
+
+      if (mode === 'move') {
+        const nextXmin = Math.max(0, Math.min(1000 - boxW, orig.xmin + dxNorm));
+        const nextYmin = Math.max(0, Math.min(1000 - boxH, orig.ymin + dyNorm));
+        updateAnnotation(pageIdx, ann.id, (curr) => ({
+          ...curr,
+          xmin: nextXmin,
+          xmax: nextXmin + boxW,
+          ymin: nextYmin,
+          ymax: nextYmin + boxH,
+        }));
+      } else {
+        const nextXmax = Math.min(995, Math.max(orig.xmin + 60, orig.xmax + dxNorm));
+        const nextYmax = Math.min(995, Math.max(orig.ymin + 18, orig.ymax + dyNorm));
+        setManualBoxWidthPct(Math.round((nextXmax - orig.xmin) / 10));
+        updateAnnotation(pageIdx, ann.id, (curr) => ({
+          ...curr,
+          xmax: nextXmax,
+          ymax: nextYmax,
+        }));
+      }
+    };
+
+    const onPointerUp = () => {
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+  };
+
   const handlePageClick = (pageIdx: number, e: React.MouseEvent<HTMLDivElement>) => {
-    if ((e.target as HTMLElement).dataset.overlayItem === 'true') return;
+    if ((e.target as HTMLElement).closest('[data-overlay-item="true"]')) return;
+    if (placementMode === 'select') {
+      setSelectedAnn(null);
+      return;
+    }
+
     const rect = e.currentTarget.getBoundingClientRect();
     const xPct = ((e.clientX - rect.left) / rect.width) * 1000;
     const yPct = ((e.clientY - rect.top) / rect.height) * 1000;
 
+    const widthNorm = manualBoxWidthPct * 10;
+    const clampedXmin = Math.max(0, Math.min(960, xPct));
     const newAnn: SolverAnnotation =
       placementMode === 'bubble'
         ? {
@@ -232,9 +337,10 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
             type: 'short_text',
             text: 'Ans: ',
             ymin: Math.max(0, yPct - 10),
-            xmin: xPct,
-            ymax: yPct + 14,
-            xmax: Math.min(980, xPct + 180),
+            xmin: clampedXmin,
+            ymax: Math.min(990, yPct + 18),
+            xmax: Math.min(990, clampedXmin + widthNorm),
+            fontSizePx: manualFontSize,
           };
 
     setUploadedPages((prev) =>
@@ -242,6 +348,7 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
         idx === pageIdx ? { ...pg, annotations: [...pg.annotations, newAnn] } : pg
       )
     );
+    setSelectedAnn({ pageIdx, annId: newAnn.id });
   };
 
   const handleRemoveAnnotation = (pageIdx: number, annId: string) => {
@@ -252,19 +359,13 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
           : pg
       )
     );
+    if (selectedAnn?.pageIdx === pageIdx && selectedAnn?.annId === annId) {
+      setSelectedAnn(null);
+    }
   };
 
   const handleUpdateAnnotationText = (pageIdx: number, annId: string, text: string) => {
-    setUploadedPages((prev) =>
-      prev.map((pg, idx) =>
-        idx === pageIdx
-          ? {
-              ...pg,
-              annotations: pg.annotations.map((a) => (a.id === annId ? { ...a, text } : a)),
-            }
-          : pg
-      )
-    );
+    updateAnnotation(pageIdx, annId, (a) => ({ ...a, text }));
   };
 
   const handleSendToGrader = async () => {
@@ -315,7 +416,7 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
           </button>
 
           {uploadedPages.length > 0 && (
-            <div className="border-t border-slate-100 pt-3 space-y-2.5">
+            <div className="border-t border-slate-100 pt-3 space-y-3">
               <div className="flex items-center justify-between">
                 <div className="text-xs font-semibold text-slate-700">Fill Paper Manually (Click-to-Write)</div>
                 {uploadedPages.some((p) => p.annotations.length > 0) && (
@@ -329,34 +430,213 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
                   </button>
                 )}
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 <button
                   type="button"
                   onClick={() => setPlacementMode('text')}
-                  className={`py-2 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border cursor-pointer ${
+                  className={`py-2 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 border cursor-pointer ${
                     placementMode === 'text'
                       ? 'bg-indigo-600 text-white border-indigo-600'
                       : 'bg-white text-slate-700 border-slate-300'
                   }`}
                 >
-                  <PenTool className="w-3.5 h-3.5" />
-                  <span>Handwritten Text</span>
+                  <PenTool className="w-3.5 h-3.5 shrink-0" />
+                  <span>Text Box</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => setPlacementMode('bubble')}
-                  className={`py-2 px-2.5 rounded-lg text-xs font-semibold flex items-center justify-center gap-1.5 border cursor-pointer ${
+                  className={`py-2 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 border cursor-pointer ${
                     placementMode === 'bubble'
                       ? 'bg-indigo-600 text-white border-indigo-600'
                       : 'bg-white text-slate-700 border-slate-300'
                   }`}
                 >
-                  <CircleDot className="w-3.5 h-3.5" />
-                  <span>Shade Bubble</span>
+                  <CircleDot className="w-3.5 h-3.5 shrink-0" />
+                  <span>Bubble</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPlacementMode('select')}
+                  className={`py-2 px-2 rounded-lg text-[11px] font-semibold flex items-center justify-center gap-1 border cursor-pointer ${
+                    placementMode === 'select'
+                      ? 'bg-indigo-600 text-white border-indigo-600'
+                      : 'bg-white text-slate-700 border-slate-300'
+                  }`}
+                >
+                  <MousePointer className="w-3.5 h-3.5 shrink-0" />
+                  <span>Adjust</span>
                 </button>
               </div>
+
+              {/* Font Size & Text Box Size Adjustment Panel */}
+              {(() => {
+                const activeTextAnn =
+                  selectedAnn && selectedAnnotation && selectedAnnotation.type !== 'bubble'
+                    ? { pageIdx: selectedAnn.pageIdx, ann: selectedAnnotation }
+                    : null;
+                const currentFontPx = activeTextAnn?.ann.fontSizePx ?? manualFontSize;
+                const currentWidthPct = activeTextAnn
+                  ? Math.max(8, Math.min(92, Math.round((activeTextAnn.ann.xmax - activeTextAnn.ann.xmin) / 10)))
+                  : manualBoxWidthPct;
+                const currentHeightPct = activeTextAnn
+                  ? Math.max(2, Math.min(40, Math.round((activeTextAnn.ann.ymax - activeTextAnn.ann.ymin) / 10)))
+                  : null;
+
+                const updateFont = (nextPx: number) => {
+                  const clamped = Math.max(9, Math.min(32, nextPx));
+                  setManualFontSize(clamped);
+                  if (activeTextAnn) {
+                    updateAnnotation(activeTextAnn.pageIdx, activeTextAnn.ann.id, (curr) => ({
+                      ...curr,
+                      fontSizePx: clamped,
+                    }));
+                  }
+                };
+
+                const updateBoxWidth = (nextPct: number) => {
+                  const clamped = Math.max(8, Math.min(92, nextPct));
+                  setManualBoxWidthPct(clamped);
+                  if (activeTextAnn) {
+                    updateAnnotation(activeTextAnn.pageIdx, activeTextAnn.ann.id, (curr) => ({
+                      ...curr,
+                      xmax: Math.min(995, curr.xmin + clamped * 10),
+                    }));
+                  }
+                };
+
+                const updateBoxHeight = (nextPct: number) => {
+                  if (!activeTextAnn) return;
+                  const clamped = Math.max(2, Math.min(40, nextPct));
+                  updateAnnotation(activeTextAnn.pageIdx, activeTextAnn.ann.id, (curr) => ({
+                    ...curr,
+                    ymax: Math.min(995, curr.ymin + clamped * 10),
+                  }));
+                };
+
+                return (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-2.5 space-y-2.5">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-slate-700">
+                        {activeTextAnn ? 'Selected Text Box' : 'Default Manual Text Style'}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        {uploadedPages.some((p) => p.annotations.some((a) => a.type !== 'bubble')) && (
+                          <button
+                            type="button"
+                            onClick={() => handleApplyFontToAll(currentFontPx)}
+                            className="text-indigo-600 hover:underline font-medium cursor-pointer"
+                          >
+                            Apply font to all
+                          </button>
+                        )}
+                        {selectedAnn && (
+                          <button
+                            type="button"
+                            onClick={() => setSelectedAnn(null)}
+                            className="text-slate-500 hover:text-slate-800 font-medium cursor-pointer"
+                          >
+                            Done
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Font Size Slider + Stepper */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] text-slate-600">
+                        <span>Font Size</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => updateFont(currentFontPx - 1)}
+                            className="w-5 h-5 rounded border border-slate-300 bg-white hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                            title="Decrease font size"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="font-mono-tabular font-semibold text-slate-900 w-9 text-center">
+                            {currentFontPx}px
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateFont(currentFontPx + 1)}
+                            className="w-5 h-5 rounded border border-slate-300 bg-white hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                            title="Increase font size"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min={9}
+                        max={32}
+                        value={currentFontPx}
+                        onChange={(e) => updateFont(Number(e.target.value))}
+                        className="w-full accent-indigo-600 cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Text Box Width Slider + Stepper */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px] text-slate-600">
+                        <span>Text Box Width</span>
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => updateBoxWidth(currentWidthPct - 2)}
+                            className="w-5 h-5 rounded border border-slate-300 bg-white hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                            title="Narrow text box"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <span className="font-mono-tabular font-semibold text-slate-900 w-9 text-center">
+                            {currentWidthPct}%
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateBoxWidth(currentWidthPct + 2)}
+                            className="w-5 h-5 rounded border border-slate-300 bg-white hover:bg-slate-100 flex items-center justify-center cursor-pointer"
+                            title="Widen text box"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                      <input
+                        type="range"
+                        min={8}
+                        max={92}
+                        value={currentWidthPct}
+                        onChange={(e) => updateBoxWidth(Number(e.target.value))}
+                        className="w-full accent-indigo-600 cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Text Box Height (when a text box is selected) */}
+                    {currentHeightPct !== null && (
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between text-[11px] text-slate-600">
+                          <span>Text Box Height</span>
+                          <span className="font-mono-tabular font-semibold text-slate-900">{currentHeightPct}%</span>
+                        </div>
+                        <input
+                          type="range"
+                          min={2}
+                          max={40}
+                          value={currentHeightPct}
+                          onChange={(e) => updateBoxHeight(Number(e.target.value))}
+                          className="w-full accent-indigo-600 cursor-pointer"
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
               <p className="text-[11px] text-slate-500">
-                Click anywhere on a sheet to fill manually, or use &ldquo;Auto-Fill Paper with AI&rdquo; below. Double-click an item to remove it.
+                Click on the sheet to place text or bubbles. Drag the move grip or corner handle on any text box to resize &amp; reposition, or double-click to remove.
               </p>
             </div>
           )}
@@ -457,8 +737,13 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
             {uploadedPages.map((pg, pIdx) => (
               <div
                 key={pg.pageNum}
+                ref={(el) => {
+                  pageContainerRefs.current[pIdx] = el;
+                }}
                 onClick={(e) => handlePageClick(pIdx, e)}
-                className="uploaded-print-page relative bg-white border border-slate-200 shadow-sm rounded-lg overflow-hidden w-full max-w-[210mm] cursor-crosshair"
+                className={`uploaded-print-page relative bg-white border border-slate-200 shadow-sm rounded-lg overflow-hidden w-full max-w-[210mm] ${
+                  placementMode === 'select' ? 'cursor-default' : 'cursor-crosshair'
+                }`}
               >
                 <img
                   src={pg.imageDataUrl}
@@ -470,7 +755,9 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
                   pg.annotations.map((ann) => {
                     const topPct = (ann.ymin / 1000) * 100;
                     const leftPct = (ann.xmin / 1000) * 100;
-                    const widthPct = Math.max(2, ((ann.xmax - ann.xmin) / 1000) * 100);
+                    const widthPct = Math.max(6, ((ann.xmax - ann.xmin) / 1000) * 100);
+                    const heightPct = Math.max(2, ((ann.ymax - ann.ymin) / 1000) * 100);
+                    const isSelected = selectedAnn?.pageIdx === pIdx && selectedAnn?.annId === ann.id;
 
                     if (ann.type === 'bubble') {
                       const centerTopPct = ((ann.ymin + ann.ymax) / 2 / 1000) * 100;
@@ -479,44 +766,133 @@ export const PaperKeySolverModule: React.FC<PaperKeySolverModuleProps> = ({
                         <div
                           key={ann.id}
                           data-overlay-item="true"
+                          onPointerDown={(e) => handleStartPointerAdjust(e, pIdx, ann, 'move')}
                           onDoubleClick={(e) => {
                             e.stopPropagation();
                             handleRemoveAnnotation(pIdx, ann.id);
                           }}
-                          title="Double-click to remove bubble"
+                          title="Drag to move • Double-click to remove bubble"
                           style={{
                             top: `${centerTopPct}%`,
                             left: `${centerLeftPct}%`,
                             transform: 'translate(-50%, -50%) rotate(14deg)',
                             background: 'radial-gradient(circle at 40% 40%, #254eb8 20%, #16327a 85%, #0f2357 100%)',
                           }}
-                          className="absolute w-3 h-3 rounded-full shadow-sm cursor-pointer z-20"
+                          className={`absolute w-3 h-3 rounded-full shadow-sm cursor-move z-20 ${
+                            isSelected ? 'ring-2 ring-indigo-500 ring-offset-1' : ''
+                          }`}
                         />
                       );
                     }
+
+                    const effectiveFontPx =
+                      ann.fontSizePx ?? (ann.type === 'paragraph' ? Math.max(11, manualFontSize - 1) : manualFontSize);
 
                     return (
                       <div
                         key={ann.id}
                         data-overlay-item="true"
-                        contentEditable
-                        suppressContentEditableWarning
-                        onBlur={(e) => handleUpdateAnnotationText(pIdx, ann.id, e.currentTarget.textContent || '')}
-                        onDoubleClick={(e) => {
+                        onClick={(e) => {
                           e.stopPropagation();
-                          handleRemoveAnnotation(pIdx, ann.id);
+                          setSelectedAnn({ pageIdx: pIdx, annId: ann.id });
                         }}
-                        title="Click to edit • Double-click to remove"
                         style={{
                           top: `${topPct}%`,
                           left: `${leftPct}%`,
-                          minWidth: ann.type === 'short_text' ? `${widthPct}%` : undefined,
-                          width: ann.type === 'paragraph' ? `${widthPct}%` : undefined,
-                          fontSize: ann.type === 'short_text' ? 'clamp(12px, 1.5vw, 16px)' : 'clamp(11px, 1.35vw, 15px)',
+                          width: `${widthPct}%`,
+                          minHeight: `${heightPct}%`,
                         }}
-                        className="absolute z-20 font-ink text-blue-900 font-semibold leading-tight px-1 rounded hover:bg-blue-50/70 focus:bg-white/90 focus:outline focus:outline-1 focus:outline-blue-600 cursor-text"
+                        className={`group absolute z-20 rounded transition-colors ${
+                          isSelected
+                            ? 'border border-dashed border-indigo-500 bg-blue-50/45 shadow-xs print:border-transparent print:bg-transparent print:shadow-none'
+                            : 'hover:bg-blue-50/50 border border-transparent hover:border-blue-300/80 print:hover:border-transparent print:hover:bg-transparent'
+                        }`}
                       >
-                        {ann.text}
+                        {/* Floating Mini Toolbar for Selected Box */}
+                        {isSelected && (
+                          <div
+                            data-overlay-item="true"
+                            className={`no-print absolute z-30 flex items-center gap-1 bg-slate-900 text-white text-[10px] font-sans font-semibold px-1.5 py-0.5 rounded shadow-md whitespace-nowrap ${
+                              topPct < 7 ? 'top-full mt-1' : '-top-7'
+                            } ${leftPct > 70 ? 'right-0' : 'left-0'}`}
+                          >
+                            <button
+                              type="button"
+                              onPointerDown={(e) => handleStartPointerAdjust(e, pIdx, ann, 'move')}
+                              className="p-0.5 hover:text-indigo-300 cursor-move"
+                              title="Drag to move box"
+                            >
+                              <GripVertical className="w-3 h-3" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const next = Math.max(9, effectiveFontPx - 1);
+                                setManualFontSize(next);
+                                updateAnnotation(pIdx, ann.id, (curr) => ({ ...curr, fontSizePx: next }));
+                              }}
+                              className="px-1 hover:text-indigo-300 cursor-pointer"
+                              title="Smaller font"
+                            >
+                              A-
+                            </button>
+                            <span className="font-mono-tabular text-[10px] text-slate-300">{effectiveFontPx}</span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const next = Math.min(32, effectiveFontPx + 1);
+                                setManualFontSize(next);
+                                updateAnnotation(pIdx, ann.id, (curr) => ({ ...curr, fontSizePx: next }));
+                              }}
+                              className="px-1 hover:text-indigo-300 cursor-pointer"
+                              title="Larger font"
+                            >
+                              A+
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemoveAnnotation(pIdx, ann.id);
+                              }}
+                              className="p-0.5 text-rose-400 hover:text-rose-300 cursor-pointer"
+                              title="Delete box"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Editable Handwritten Ink Content */}
+                        <div
+                          contentEditable
+                          suppressContentEditableWarning
+                          onFocus={() => setSelectedAnn({ pageIdx: pIdx, annId: ann.id })}
+                          onBlur={(e) => handleUpdateAnnotationText(pIdx, ann.id, e.currentTarget.textContent || '')}
+                          onDoubleClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveAnnotation(pIdx, ann.id);
+                          }}
+                          title="Click to edit text • Drag handle to move/resize • Double-click to remove"
+                          style={{
+                            fontSize: `${effectiveFontPx}px`,
+                          }}
+                          className="w-full h-full font-ink text-blue-900 font-semibold leading-tight px-1 py-0.5 whitespace-pre-wrap break-words focus:outline-none cursor-text"
+                        >
+                          {ann.text}
+                        </div>
+
+                        {/* Bottom-Right Resize Corner Handle */}
+                        {isSelected && (
+                          <div
+                            data-overlay-item="true"
+                            onPointerDown={(e) => handleStartPointerAdjust(e, pIdx, ann, 'resize')}
+                            title="Drag corner to resize text box"
+                            className="no-print absolute -bottom-1.5 -right-1.5 w-3 h-3 bg-indigo-600 border border-white rounded-xs cursor-nwse-resize shadow-xs z-30"
+                          />
+                        )}
                       </div>
                     );
                   })}

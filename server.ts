@@ -647,6 +647,19 @@ OUTPUT & COORDINATE RULES (0-1000 scale on the STUDENT'S image):
     res.json(record);
   });
 
+  app.delete('/api/portal/exams/:id', (req, res) => {
+    const { id } = req.params;
+    const store = ensureStore();
+    const before = store.exams.length;
+    store.exams = store.exams.filter((e: any) => e.id !== id);
+    if (store.exams.length === before) {
+      res.status(404).json({ error: 'Saved exam not found.' });
+      return;
+    }
+    writeStore(store);
+    res.json({ deleted: true, id });
+  });
+
   app.post('/api/portal/submissions', (req, res) => {
     const sub = req.body;
     if (!sub || typeof sub !== 'object' || !Array.isArray(sub.pages)) {

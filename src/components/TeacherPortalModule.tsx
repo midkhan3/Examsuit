@@ -28,6 +28,7 @@ interface TeacherPortalModuleProps {
   savedExams: SavedExamRecord[];
   onUpdateSubmission: (id: string, updates: Partial<StudentSubmission>) => Promise<void>;
   onDeleteSubmission: (id: string) => Promise<void>;
+  onDeleteExam: (id: string) => Promise<void>;
   onLoadExamKey: (keyText: string, title: string, subject: string, grade: string) => void;
   onGoToGrader: () => void;
   onNotify: (message: string, tone?: 'success' | 'error' | 'info') => void;
@@ -38,6 +39,7 @@ export const TeacherPortalModule: React.FC<TeacherPortalModuleProps> = ({
   savedExams,
   onUpdateSubmission,
   onDeleteSubmission,
+  onDeleteExam,
   onLoadExamKey,
   onGoToGrader,
   onNotify,
@@ -702,17 +704,29 @@ export const TeacherPortalModule: React.FC<TeacherPortalModuleProps> = ({
                     {ex.subject} · {ex.grade} · {ex.totalMarks} Marks
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    onLoadExamKey(ex.answerKeyText, ex.title, ex.subject, ex.grade);
-                    onGoToGrader();
-                  }}
-                  className="py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <KeyRound className="w-3.5 h-3.5" />
-                  <span>Load Key in Auto-Grader</span>
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onLoadExamKey(ex.answerKeyText, ex.title, ex.subject, ex.grade);
+                      onGoToGrader();
+                    }}
+                    className="flex-1 py-1.5 px-3 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <KeyRound className="w-3.5 h-3.5" />
+                    <span>Load Key in Auto-Grader</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onDeleteExam(ex.id)}
+                    className="py-1.5 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                    title="Delete saved exam & key"
+                    aria-label={`Delete ${ex.title}`}
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Delete</span>
+                  </button>
+                </div>
               </div>
             ))}
           </div>

@@ -148,6 +148,22 @@ export default function App() {
     }
   };
 
+  const handleDeleteExam = async (id: string) => {
+    try {
+      const res = await fetch(`/api/portal/exams/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        setSavedExams((prev) => prev.filter((e) => e.id !== id));
+        notify('Saved exam & official key deleted.', 'info');
+      } else {
+        notify('Could not delete saved exam.', 'error');
+      }
+    } catch {
+      notify('Could not delete saved exam.', 'error');
+    }
+  };
+
   const handlePrimaryHeaderAction = () => {
     if (activeModule === 'generator' || activeModule === 'composer' || activeModule === 'solver') {
       window.print();
@@ -308,6 +324,7 @@ export default function App() {
             savedExams={savedExams}
             onUpdateSubmission={handleUpdateSubmission}
             onDeleteSubmission={handleDeleteSubmission}
+            onDeleteExam={handleDeleteExam}
             onLoadExamKey={(keyText, title, subject, grade) => {
               setAnswerKey({ name: `${title} (Saved Key)`, text: keyText, images: [] });
               setActiveExamMeta({ title, subject, grade });
